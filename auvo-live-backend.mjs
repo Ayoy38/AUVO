@@ -28,6 +28,8 @@ export async function verifiedClock(){
  const snap=await getDocFromServer(ref);if(!snap.exists()||!snap.data().at)throw Error('Unable to verify server time.');
  return snap.data().at.toMillis();
 }
+function bookColl(uid){return collection(db,'auvoStudentViews',uid,'bookChecks')}
+function bookDoc(uid,id){return doc(db,'auvoStudentViews',uid,'bookChecks',id)}
 function subColl(uid){return collection(db,'auvoStudentViews',uid,'submissions')}
 function plain(s){return JSON.parse(JSON.stringify(s))}
 export async function restore(){
@@ -58,8 +60,17 @@ export async function loadTeacher({collectResults=true}={}){
  if(!s||s.version!==1||!Array.isArray(s.students))throw Error('Unsupported AUVO data format.');
  s=plain(s);lastFileAcls=new Map(s.materials.filter(m=>m.kind==='file').map(m=>[m.id,JSON.stringify(fileAcl(m))]));lastTimedDocs=new Map(s.assignments.filter(a=>a.timed).map(a=>[a.id,JSON.stringify(timedExamDoc(a))]));lastProjections=new Map(s.students.map(st=>[st.id,JSON.stringify(projectStudent(s,st))]));
  // Open the workspace first; collect fresh results when academic pages are opened or on Refresh.
- if(collectResults)await collectTeacherResults(s);
+ if(collectResults)await Promise.all([collectTeacherResults(s),loadBookChecks(s)]);
  return s;
+}
+export async function loadBookChecks(s){
+ teacher();const students=s.students.filter(st=>st.active!==false&&s.assignments.some(a=>a.published&&a.mode==='book'&&a.type==='homework'&&!a.cancelled&&assignedTo(a,st)));
+ try{const rows=await Promise.all(students.map(async st=>({id:st.id,entries:await getDocsFromServer(bookColl(st.id))})));s.bookChecks={};for(const {id,entries} of rows){s.bookChecks[id]={};for(const d of entries.docs){const a=s.assignments.find(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework'&&a.published&&assignedTo(a,s.students.find(st=>st.id===id)));if(a)s.bookChecks[id][d.id]={completed:d.data().completed===true,updatedAt:d.data().updatedAt?.toMillis()??0};}}s.bookChecksUnavailable=false;}catch(e){s.bookChecksUnavailable=true;/* older rules must not block ordinary AUVO */}return s.bookChecks;
+}
+export async function setBookCompletion(id,completed){
+ const uid=student(),snap=await getDocFromServer(viewDoc(uid));const a=snap.data()?.assignments?.[id];if(!snap.exists()||!snap.data().active||a?.mode!=='book'||a?.type!=='homework'||typeof completed!=='boolean')throw Error('This book homework is not assigned.');
+ const ref=bookDoc(uid,id);try{await runTransaction(db,async tx=>{const prior=await tx.get(ref);if(!prior.exists()||prior.data().completed!==completed)tx.set(ref,{completed,updatedAt:serverTimestamp()});});}catch(e){if(e.code==='permission-denied')throw Error('Book completion is not enabled yet. Ask Miss Ayoya.');throw e;}
+ return completed;
 }
 async function collectTeacherResults(s){
  teacher();
@@ -86,7 +97,7 @@ async function collectTeacherResults(s){
  }
 }
 export async function saveTeacher(s,{deleteFileId=null}={}){
- teacher();sizeGuard(s);let clean=plain(s);
+ teacher();let clean=plain(s);delete clean.bookChecks;delete clean.bookChecksUnavailable;sizeGuard(clean);
  const next=new Map(),changes=[];
  for(const st of clean.students){
   let projection=projectStudent(clean,st),json=JSON.stringify(projection);
@@ -131,6 +142,7 @@ export async function loadStudent(preloadedView=null){
  const [view,submissions]=await Promise.all([preloadedView?Promise.resolve(preloadedView):getDocFromServer(viewDoc(uid)).then(s=>s.exists()?s.data():null),getDocs(subColl(uid))]);
  if(!view||!view.active)throw Error('Account inactive.');
  const s=projectedState(uid,view,submissions.docs.map(d=>({id:d.id})));
+ if(s.assignments.some(a=>a.mode==='book'&&a.type==='homework')){try{const docs=await getDocsFromServer(bookColl(uid));s.bookCompletion=Object.fromEntries(docs.docs.filter(d=>s.assignments.some(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework')).map(d=>[d.id,d.data().completed===true]));}catch{ s.bookCompletion={};s.bookChecksUnavailable=true; }}
  if(s.assignments.some(a=>a.timed)){
   const [now,drafts]=await Promise.all([verifiedClock(),getDocsFromServer(timedColl(uid))]);
   s.timedServerNow=now;s.timedDraftIds=[];

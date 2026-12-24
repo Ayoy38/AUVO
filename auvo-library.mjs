@@ -3,7 +3,7 @@ import {uid,validateText} from './core.mjs';
 import {targetInfo} from './auvo-academic.mjs';
 export const FILE_CHUNK=512*1024,FILE_MAX=4*1024*1024,LIBRARY_MAX=32*1024*1024;
 const fileTypes={pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',txt:'text/plain'};
-export const categories=['Interactive Website','Revision','Worksheet','Model Answer','Presentation','Notes','Other'];
+export const categories=['Interactive Website','Video','Revision','Worksheet','Model Answer','Presentation','Notes','Other'];
 function fileType(name){return fileTypes[String(name).split('.').pop().toLowerCase()]}
 export async function prepareFile(file){
  if(!file||!Number.isInteger(file.size)||file.size<1||file.size>FILE_MAX)throw Error('Choose a file up to 4 MB. Use a link for larger files.');

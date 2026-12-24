@@ -12,6 +12,11 @@ export function createBookHomework(s,d){
  const item={...info,id:uid(),title,type:'homework',mode:'book',book,chapter,pages,instructions,dueDate:d.dueDate,createdAt:new Date().toISOString(),published:true,questions:[],reviews:{}};
  s.assignments.push(item);return item;
 }
+export function createPaperAssessment(s,d){
+ if(!dateOk(d.examDate))throw Error('Choose a valid assessment date.');
+ const a=createBookHomework(s,{...d,book:d.book||'Paper assessment',pages:d.pages||'—',dueDate:d.examDate});
+ a.type='quiz';a.examDate=d.examDate;a.examTime='';a.dueDate='';return a;
+}
 export function saveBookReview(s,id,stId,d){
  const a=s.assignments.find(a=>a.id===id&&a.mode==='book'),st=s.students.find(st=>st.id===stId);
  if(!a||!st||!assignedTo(a,st))throw Error('Student is not assigned this homework.');
@@ -19,7 +24,7 @@ export function saveBookReview(s,id,stId,d){
  const scored=d.score!==''||d.max!=='';
  const score=scored?Number(d.score):null,max=scored?Number(d.max):null;
  if(scored&&(d.score===''||d.max===''||!Number.isFinite(score)||!Number.isFinite(max)||max<=0||max>1000||score<0||score>max))throw Error('Enter a score between zero and the maximum, or leave both blank.');
- const r={status:d.status,score,max,feedback:optional(d.feedback,600)};
+ const r={status:d.status,score,max,feedback:optional(d.feedback,600),...(d.noScore?{noScore:true}:{})};
  a.reviews??={};a.reviews[stId]={...a.reviews[stId],draft:r};
  if(d.release)a.reviews[stId].released={...r};
  return r;

@@ -1,6 +1,7 @@
 // Derived only from information already authorized for the current learner.
 export function studentNotices(s,studentId){
  const n=[];
+ for(const r of (s.groupIdentity?.rewards??[]))n.push({id:'group-reward:'+r.id,kind:'certificates',title:'Your group earned a reward!',detail:r.title+(r.reason?' · '+r.reason:''),date:r.createdAt??r.date});
  for(const a of s.assignments.filter(a=>a.published)){
   n.push({id:'assignment:'+a.id,kind:a.type==='quiz'?'exams':'homework',title:a.type==='quiz'?'Exam available':'Homework assigned',detail:a.title+(a.examDate?' · '+a.examDate+' '+a.examTime+' Cairo':a.dueDate?' · Due '+a.dueDate:''),date:a.createdAt??''});
   if(a.mode==='book'&&a.review)n.push({id:'book-review:'+a.id+':'+JSON.stringify(a.review),kind:'homework',title:'Homework reviewed',detail:a.title,date:a.createdAt??''});

@@ -1,3 +1,5 @@
+import {personalAvatarProjection} from './auvo-student-avatar.mjs';
+import {groupIdentity} from './auvo-group-rewards.mjs';
 import {materialVisible,safeMaterial} from './auvo-library.mjs';
 import {certificateProjection} from './auvo-certificates.mjs';
 import {initialState} from './core.mjs';
@@ -5,7 +7,7 @@ import {assignedTo,safeAcademic} from './auvo-academic.mjs';
 import {members} from './auvo-daily.mjs';
 export function emptyLiveState(){
  const s=initialState();
- return {...s,students:[],sessions:[],attendance:[],ledger:[],questions:[],assignments:[],attempts:[],materials:[],certificates:[],monthlyPlans:[],groupCatalog:[],notes:''};
+ return {...s,students:[],sessions:[],attendance:[],ledger:[],questions:[],assignments:[],attempts:[],materials:[],certificates:[],monthlyPlans:[],groupCatalog:[],weeklyTimetable:[],paymentAllocations:[],teacherTodos:[],groupProfiles:[],availability:[],bookChecks:{},notes:''};
 }
 export function projectStudent(s,student){
  if(!student?.id)throw Error('No student selected.');
@@ -15,11 +17,12 @@ export function projectStudent(s,student){
   const projection=safeAcademic(a,student);
   if(projection)assignments[a.id]=projection;
  }
+ const groupCard=groupIdentity(s,student.group);
  return {
   name:student.name,group:student.group,grade:student.grade,active:student.active!==false,
-  assignments,materials:[...s.materials.filter(m=>materialVisible(m,student)).map(safeMaterial),...certificateProjection(s,student.id)],
+  assignments,materials:[...s.materials.filter(m=>materialVisible(m,student)).map(safeMaterial),...certificateProjection(s,student.id),...(groupCard?[{kind:'groupIdentity',id:'group-identity',...groupCard}]:[]),...(student.avatar?[{kind:'studentAvatar',id:'student-avatar',avatar:personalAvatarProjection(student)}]:[])],
   results:s.attempts.filter(t=>t.studentId===student.id&&t.published).map(t=>({assignmentId:t.assignmentId,title:s.assignments.find(a=>a.id===t.assignmentId)?.title??'Assignment',score:t.score,max:t.max,published:true})),
-  attendance:s.sessions.filter(sess=>members(s,sess).some(m=>m.id===student.id)||s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id)).map(sess=>({sessionId:sess.id,title:sess.title,date:sess.date,time:sess.time,duration:sess.duration,status:sess.status==='cancelled'?'cancelled':(s.attendance.find(a=>a.studentId===student.id&&a.sessionId===sess.id)?.status??'scheduled'),meetingUrl:sess.shareLink&&sess.status!=='cancelled'?sess.meetingUrl??'':''}))
+  attendance:s.sessions.filter(sess=>members(s,sess).some(m=>m.id===student.id)||s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id)).map(sess=>({sessionId:sess.id,title:sess.title,date:sess.date,time:sess.time,duration:sess.duration,status:sess.status==='cancelled'?'cancelled':(s.attendance.find(a=>a.studentId===student.id&&a.sessionId===sess.id)?.status??'scheduled'),meetingUrl:sess.shareLink&&sess.status!=='cancelled'?sess.meetingUrl??'':'',...(sess.shareSummary&&sess.status!=='cancelled'&&sess.lessonSummary?{summary:sess.lessonSummary}:{}),...(sess.status!=='cancelled'&&sess.evaluations?.[student.id]?.shared&&s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id&&a.status==='present')?{evaluation:sess.evaluations[student.id].score}:{})}))
  };
 }
 export function validateSubmission(s,studentId,assignmentId,answers,{includeCancelled=false}={}){
@@ -31,9 +34,10 @@ export function validateSubmission(s,studentId,assignmentId,answers,{includeCanc
 }
 export function projectedState(studentId,view,submissions){
  const s=emptyLiveState();
- s.students=[{id:studentId,name:view.name,grade:view.grade,group:view.group}];
+ s.students=[{id:studentId,name:view.name,grade:view.grade,group:view.group,avatar:view.materials.find(m=>m.kind==='studentAvatar')?.avatar??null}];
  s.assignments=Object.values(view.assignments).map(a=>({...a,group:view.group,published:true,questions:a.questions.map(q=>({id:q.id,text:q.text,options:q.options.slice()}))}));
- s.materials=view.materials.filter(m=>m.kind!=='certificate').map(m=>({...m,group:view.group}));
+ s.groupIdentity=view.materials.find(m=>m.kind==='groupIdentity')??null;
+ s.materials=view.materials.filter(m=>m.kind!=='certificate'&&m.kind!=='groupIdentity'&&m.kind!=='studentAvatar').map(m=>({...m,group:view.group}));
  s.certificates=view.materials.filter(m=>m.kind==='certificate').map(m=>({id:m.id,studentId,name:m.studentName,template:m.template,reason:m.reason,date:m.date,issuedAt:m.issuedAt,revoked:false}));
  s.attempts=submissions.filter(a=>Object.hasOwn(view.assignments,a.id)).map(a=>({id:a.id,studentId,assignmentId:a.id,published:false}));
  for(const r of view.results){
@@ -41,7 +45,7 @@ export function projectedState(studentId,view,submissions){
   if(!prior){prior={id:r.assignmentId,studentId,assignmentId:r.assignmentId};s.attempts.push(prior)}
   Object.assign(prior,{score:r.score,max:r.max,published:true});
  }
- s.attendance=view.attendance.filter(a=>a.status!=='scheduled').map(a=>({sessionId:a.sessionId,studentId,status:a.status}));s.sessions=view.attendance.map(a=>({id:a.sessionId,title:a.title,date:a.date,time:a.time??'',duration:a.duration??0,status:a.status,meetingUrl:a.meetingUrl??''}));
+ s.attendance=view.attendance.filter(a=>a.status!=='scheduled').map(a=>({sessionId:a.sessionId,studentId,status:a.status}));s.sessions=view.attendance.map(a=>({id:a.sessionId,title:a.title,date:a.date,time:a.time??'',duration:a.duration??0,status:a.status,meetingUrl:a.meetingUrl??'',summary:a.summary??'',evaluation:a.evaluation??null}));
  return s;
 }
 export function studentAlias(code){

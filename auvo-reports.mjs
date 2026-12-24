@@ -1,4 +1,5 @@
 import {money} from './core.mjs';
+import {studentFile} from './auvo-student-file.mjs';
 import {monthSummary,cairoDate} from './auvo-daily.mjs';
 // User-controlled private report, drawn only from actual saved records.
 export function academicReport(s,studentId){
@@ -6,10 +7,16 @@ export function academicReport(s,studentId){
  const attendance=s.attendance.filter(a=>a.studentId===studentId);
  const records=s.attempts.filter(t=>t.studentId===studentId&&t.published).map(t=>{const a=s.assignments.find(a=>a.id===t.assignmentId);return {title:a?.title??'Assessment',status:'Released',date:a?.examDate||a?.dueDate||a?.createdAt?.slice(0,10)||'',score:t.score+'/'+t.max}});
  for(const a of s.assignments.filter(a=>a.mode==='book'&&a.reviews?.[studentId]?.released)){
-  const r=a.reviews[studentId].released;records.push({title:a.title,status:r.status,date:a.dueDate,score:r.score===null?'—':r.score+'/'+r.max});
+  const r=a.reviews[studentId].released;records.push({title:a.title,status:r.status,date:a.examDate||a.dueDate,score:r.score===null?'—':r.score+'/'+r.max});
  }
  records.sort((a,b)=>b.date.localeCompare(a.date));
  return {name:st.name,group:st.group,grade:st.grade,date:cairoDate(),present:attendance.filter(a=>a.status==='present').length,absent:attendance.filter(a=>a.status==='absent').length,cancelled:attendance.filter(a=>a.status==='cancelled').length,records,awards:(s.certificates??[]).filter(c=>c.studentId===studentId&&!c.revoked).length};
+}
+export function parentReport(s,studentId,month,includeFinance=false){
+ const f=studentFile(s,studentId,month),base=academicReport(s,studentId);
+ const attendance=f.rows.filter(x=>x.status!=='unmarked').map(x=>({title:'Lesson · '+x.title,date:x.date,status:x.status,score:(x.status==='present'?'Present':x.status==='absent'?'Absent':'Cancelled')+(includeFinance&&x.status==='present'?' · '+(f.unassigned>0&&x.payment!=='Paid'&&x.payment!=='No charge'?'Unallocated / check balance':x.payment):'')}));
+ const financial=includeFinance?[{title:'Opening balance',date:month,score:money(f.summary.opening)},{title:'Net charges (month)',date:month,score:money(f.summary.charges)},{title:'Payments received (month)',date:month,score:money(f.summary.paid)},{title:'Closing balance',date:month,score:money(f.summary.closing)}]:[];
+ return {...base,title:'Parent Report',period:month,present:f.present,absent:f.absent,cancelled:f.cancelled,awards:(s.certificates??[]).filter(c=>c.studentId===studentId&&!c.revoked&&String(c.date).startsWith(month)).length,records:[...attendance,...base.records.filter(r=>r.date?.startsWith(month)),...financial],includeFinance:!!includeFinance,parent:true};
 }
 function image(src){return new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src})}
 function fit(c,s,x,y,max,size=37,color='#342458',font='400 %px "Patrick Hand"'){let t=String(s??'');c.fillStyle=color;c.textBaseline='middle';c.textAlign='left';c.font=font.replace('%',size);while(c.measureText(t).width>max&&size>17){size--;c.font=font.replace('%',size)}c.fillText(t,x,y,max)}
@@ -21,15 +28,15 @@ export async function reportCanvases(report){
   c.fillStyle='#fffdf9';c.fillRect(0,0,1240,1754);c.strokeStyle='#bc9854';c.lineWidth=5;c.strokeRect(30,30,1180,1694);
   c.fillStyle='#352658';c.fillRect(42,42,1156,240);
   const r=Math.min(320/logo.width,190/logo.height);c.drawImage(logo,67,65,logo.width*r,logo.height*r);
-  fit(c,'Learning Progress',420,125,725,65,'#ffdf9e','700 %px Caveat');fit(c,'Private academic report • '+report.date,420,205,730,34,'#f6eafa');
+  fit(c,report.title??'Learning Progress',420,125,725,65,'#ffdf9e','700 %px Caveat');fit(c,report.parent?'Month: '+report.period:'Private academic report • '+report.date,420,205,730,34,'#f6eafa');
   fit(c,report.name,65,345,1110,63,'#36235b','700 %px Caveat');fit(c,report.grade+' · '+report.group,65,410,1110,37);
-  const summary=[['Present',report.present],['Absent',report.absent],['Awards',report.awards]];
+  const summary=[['Present',report.present],['Absent',report.absent],report.parent?['Cancelled',report.cancelled]:['Awards',report.awards]];
   summary.forEach(([label,val],i)=>{let x=65+i*376;c.fillStyle='#f3edfa';c.fillRect(x,460,350,120);fit(c,label,x+20,493,310,32);fit(c,val,x+20,548,310,49,'#775099','700 %px Caveat')});
   c.fillStyle='#e8dbf3';c.fillRect(65,625,1110,62);fit(c,'Activity',82,655,500,33);fit(c,'Date',650,655,218,33);fit(c,'Result',905,655,240,33);
   const rows=report.records.slice(pg*14,pg*14+14);
-  if(!rows.length)fit(c,'No released results yet.',82,755,1040,40);
+  if(!rows.length)fit(c,'No recorded activities yet.',82,755,1040,40);
   rows.forEach((r,i)=>{const y=690+i*62;if(i%2===0){c.fillStyle='#f8f3fc';c.fillRect(65,y,1110,60)}fit(c,r.title,82,y+29,540,31);fit(c,r.date||'—',650,y+29,215,28);fit(c,r.score==='—'?r.status:r.score,905,y+29,245,31)});
-  fit(c,'Released work only • No private notes or financial information',65,1630,1100,29);
+  fit(c,report.includeFinance?'Private parent copy • Includes payment summary • No teacher notes':'Released work only • No private notes or financial information',65,1630,1100,29);
   fit(c,'With love, Ayoya ♡',65,1680,750,41,'#775099','700 %px Caveat');fit(c,(pg+1)+' / '+pages,1080,1680,100,28);
   canvases.push(canvas);
  }
