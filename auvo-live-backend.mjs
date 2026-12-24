@@ -201,6 +201,28 @@ export async function sendPrivateMessage(uid,text){
  await runTransaction(db,async tx=>{tx.set(ref,{sender:asTeacher?'teacher':'student',text:clean,at:serverTimestamp()});});
 }
 
+// A group message is copied into each selected recipient's private conversation.
+// One stable message ID per broadcast makes an uncertain retry idempotent.
+export async function sendGroupMessages({id,text,recipients}){
+ teacher();
+ if(typeof id!=='string'||!(/^[a-f0-9-]{36}$/i.test(id))||!Array.isArray(recipients)||!recipients.length||recipients.length>100||new Set(recipients).size!==recipients.length||recipients.some(x=>typeof x!=='string'||!x||x.includes('/')))throw Error('Invalid group recipients.');
+ const clean=String(text??'').trim();if(!clean||clean.length>1000)throw Error('Write 1–1000 characters.');
+ const delivered=[],failed=[];
+ for(let i=0;i<recipients.length;i+=8){
+  await Promise.all(recipients.slice(i,i+8).map(async uid=>{
+   try{
+    const ref=doc(db,'auvoStudentViews',uid,'messages','group-'+id);
+    await runTransaction(db,async tx=>{
+     const existing=await tx.get(ref);
+     if(existing.exists()){const data=existing.data();if(data.sender!=='teacher'||data.text!==clean)throw Error('Message ID conflict.');return}
+     tx.set(ref,{sender:'teacher',text:clean,at:serverTimestamp()});
+    });
+    delivered.push(uid);
+   }catch{failed.push(uid)}
+  }));
+ }
+ return {delivered,failed};
+}
 export async function libraryUsage(){
  teacher();const found=await getDocsFromServer(collection(db,'auvoLibraryFiles'));
  return found.docs.reduce((n,d)=>n+(d.data().size??0),0);

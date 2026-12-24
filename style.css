@@ -110,3 +110,26 @@ input,textarea,select{font-family:'Patrick Hand',sans-serif;font-size:1.1rem}
 .message-bubble p{margin:6px 0;white-space:pre-wrap}
 .library-item{grid-column:span 6;min-width:0}.library-item .card{height:100%}.library-item[hidden],.library-chapter[hidden]{display:none!important}
 @media(max-width:760px){.library-item{grid-column:1/-1}}
+
+/* Readable single handwriting face, as requested. Keep original artwork and glass styling. */
+:root{font-family:'Patrick Hand',sans-serif;letter-spacing:.025em}
+body{font-family:'Patrick Hand',sans-serif;line-height:1.5;letter-spacing:.025em}
+button,input,select,textarea,label,.nav-item,.brand-name,h1,h2,h3,h4,h5,h6{font-family:'Patrick Hand',sans-serif;letter-spacing:inherit}
+h1,h2,h3,h4,h5,h6{font-weight:700;line-height:1.22;letter-spacing:.035em}
+h1{font-size:clamp(2.2rem,4.2vw,3.3rem);color:#ffe5a5}
+h2{font-size:1.95rem;color:#ffe0a3}
+.card h3{font-size:1.65rem;line-height:1.22;color:#fff0c6}
+#dialog h2{color:#311d59}
+.entry-wrap .login h1{font-size:clamp(2.2rem,4.8vw,3.4rem)}
+.hero:after{font-family:'Patrick Hand',sans-serif}
+.top strong,.list-item strong,summary{font-weight:700;color:#ffe7b4}
+#dialog summary,#dialog .list-item strong{color:#311d59}
+[data-new-group][hidden]{display:none!important}
+[data-audience-panel]{min-width:0;overflow-wrap:anywhere}
+[data-audience-panel] label.check{margin:8px 0}
+summary{cursor:pointer;overflow-wrap:anywhere}
+@media(max-width:650px){
+ .hero-dashboard h1{font-size:clamp(1.8rem,6vw,2.3rem);line-height:1.2}
+ .card h3{font-size:1.43rem;line-height:1.22}
+ .nav-mobile .nav-item{letter-spacing:.005em}
+}

@@ -1,16 +1,13 @@
+import {selectedAudience} from './auvo-groups.mjs';
 import {timedWindow} from './auvo-timed.mjs';
 import {uid,validateText,publishAssignment} from './core.mjs';
 const dateOk=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const optional=(v,max)=>{v=String(v??'').trim();if(v.length>max)throw Error('Text is too long.');return v};
-export function academicMembers(s,target){
- const list=s.students.filter(st=>st.active!==false&&(target==='student:'+st.id||target==='group:'+st.group));
- if(!list.length)throw Error('Choose an active student or group.');
- return list;
-}
+export function academicMembers(s,target,excludedIds=[]){return selectedAudience(s,target,excludedIds)}
 export function assignedTo(a,st){return Array.isArray(a.memberIds)?a.memberIds.includes(st.id):a.group===st.group}
-export function targetInfo(s,target){let list=academicMembers(s,target);return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:target.startsWith('student:')?list[0].name:list[0].group}}
+export function targetInfo(s,target,excludedIds=[]){let list=academicMembers(s,target,excludedIds);return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:target.startsWith('student:')?list[0].name:list[0].group}}
 export function createBookHomework(s,d){
- const info=targetInfo(s,d.target),title=validateText(d.title),book=validateText(d.book),chapter=optional(d.chapter,160),pages=validateText(d.pages,100),instructions=optional(d.instructions,2000);
+ const info=targetInfo(s,d.target,d.excludedIds??[]),title=validateText(d.title),book=validateText(d.book),chapter=optional(d.chapter,160),pages=validateText(d.pages,100),instructions=optional(d.instructions,2000);
  if(!dateOk(d.dueDate))throw Error('Choose a valid due date.');
  const item={...info,id:uid(),title,type:'homework',mode:'book',book,chapter,pages,instructions,dueDate:d.dueDate,createdAt:new Date().toISOString(),published:true,questions:[],reviews:{}};
  s.assignments.push(item);return item;
@@ -28,7 +25,7 @@ export function saveBookReview(s,id,stId,d){
  return r;
 }
 export function publishOnline(s,d){
- const info=targetInfo(s,d.target||'group:'+d.group);
+ const info=targetInfo(s,d.target||'group:'+d.group,d.excludedIds??[]);
  const dueDate=optional(d.dueDate,10),examDate=optional(d.examDate,10),examTime=optional(d.examTime,5),instructions=optional(d.instructions,2000);
  if(d.type==='homework'&&dueDate&&!dateOk(dueDate))throw Error('Choose a valid due date.');
  if(d.type==='quiz'&&((examDate&&!dateOk(examDate))||(examTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(examTime))||(examDate&&!examTime)||(!examDate&&examTime)))throw Error('Choose both exam date and time, or leave both empty.');

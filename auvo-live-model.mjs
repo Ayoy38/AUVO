@@ -5,7 +5,7 @@ import {assignedTo,safeAcademic} from './auvo-academic.mjs';
 import {members} from './auvo-daily.mjs';
 export function emptyLiveState(){
  const s=initialState();
- return {...s,students:[],sessions:[],attendance:[],ledger:[],questions:[],assignments:[],attempts:[],materials:[],certificates:[],monthlyPlans:[],notes:''};
+ return {...s,students:[],sessions:[],attendance:[],ledger:[],questions:[],assignments:[],attempts:[],materials:[],certificates:[],monthlyPlans:[],groupCatalog:[],notes:''};
 }
 export function projectStudent(s,student){
  if(!student?.id)throw Error('No student selected.');

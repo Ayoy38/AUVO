@@ -20,7 +20,7 @@ export async function prepareFile(file){
  return {id:uid(),fileName:name,mime,size:bytes.length,count:chunks.length,hash,chunks};
 }
 export function materialDetails(s,d){
- const info=targetInfo(s,d.target);
+ const info=targetInfo(s,d.target,d.excludedIds??[]);
  if(!categories.includes(d.category))throw Error('Choose a category.');
  return {...info,title:validateText(d.title),chapter:validateText(d.chapter,120),category:d.category,createdAt:new Date().toISOString(),published:!!d.published};
 }
