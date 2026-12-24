@@ -6,13 +6,13 @@ import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
 import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
-const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes}]=await Promise.all([
+const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')
 ]);
 if(firebaseConfig.projectId!=='auro-fa65a')throw Error('AUVO configuration is not the independent project.');
 if(ownerUid==='AUVO_OWNER_UID_PENDING')throw Error('AUVO account setup is not complete yet.');
 const app=initializeApp(firebaseConfig,'auvo-live'),auth=getAuth(app),db=getFirestore(app);
-await setPersistence(auth,browserSessionPersistence);
+// Keep Firebase’s previously selected persistence. Choose explicitly on sign-in.
 const privateDoc=doc(db,'auvoAdmin','workspace');
 let revision=0,lastProjections=new Map(),lastTimedDocs=new Map(),lastFileAcls=new Map();
 function teacher(){if(!auth.currentUser||auth.currentUser.uid!==ownerUid)throw Error('Teacher authorization required.')}
@@ -34,47 +34,58 @@ export async function restore(){
  await new Promise(resolve=>{const off=onAuthStateChanged(auth,()=>{off();resolve()})});
  return auth.currentUser?{role:auth.currentUser.uid===ownerUid?'teacher':'student',uid:auth.currentUser.uid}:null;
 }
-export async function login(role,identifier,password){
+export function watchAuth(handler){return onAuthStateChanged(auth,u=>handler(u?.uid??null))}
+export async function login(role,identifier,password,remember=true){
  if(!['teacher','student'].includes(role))throw Error('Choose the correct portal.');
  const email=role==='student'?studentAlias(identifier):String(identifier).trim();
+ await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
  const cred=await signInWithEmailAndPassword(auth,email,password);
  const uid=cred.user.uid;
  if((role==='teacher')!==(uid===ownerUid)){await signOut(auth);throw Error('Use your correct login portal.')}
  if(role==='student'){
   let snap;
-  try{snap=await getDoc(viewDoc(uid))}catch(e){await signOut(auth);throw Error('This account is not activated. Ask your teacher.')}
+  try{snap=await getDocFromServer(viewDoc(uid))}catch(e){await signOut(auth);throw Error('This account is not activated. Ask your teacher.')}
   if(!snap.exists()||snap.data().active!==true){await signOut(auth);throw Error('This account is not activated. Ask your teacher.')}
+  return {role,uid,studentView:snap.data()};
  }
  return {role,uid}
 }
 export async function logout(){revision=0;lastProjections.clear();lastTimedDocs.clear();lastFileAcls.clear();await signOut(auth)}
-export async function loadTeacher(){
+export async function loadTeacher({collectResults=true}={}){
  teacher();const snap=await getDoc(privateDoc);
  let s=snap.exists()?snap.data().state:emptyLiveState();
  revision=snap.exists()?snap.data().revision:0;
  if(!s||s.version!==1||!Array.isArray(s.students))throw Error('Unsupported AUVO data format.');
  s=plain(s);lastFileAcls=new Map(s.materials.filter(m=>m.kind==='file').map(m=>[m.id,JSON.stringify(fileAcl(m))]));lastTimedDocs=new Map(s.assignments.filter(a=>a.timed).map(a=>[a.id,JSON.stringify(timedExamDoc(a))]));lastProjections=new Map(s.students.map(st=>[st.id,JSON.stringify(projectStudent(s,st))]));
- // Submitted answers are immutable and student-owned, not in the private teacher state.
- // Read them explicitly at sign-in or refresh and grade privately; never accept a submitted score.
- const groups=await Promise.all(s.students.filter(st=>st.active!==false).map(async st=>({uid:st.id,items:await getDocs(subColl(st.id))})));
+ // Open the workspace first; collect fresh results when academic pages are opened or on Refresh.
+ if(collectResults)await collectTeacherResults(s);
+ return s;
+}
+async function collectTeacherResults(s){
+ teacher();
+ const known=new Set(s.attempts.map(t=>t.studentId+':'+t.assignmentId));
+ const need=(st,timed)=>s.assignments.some(a=>a.mode!=='book'&&Boolean(a.timed)===timed&&assignedTo(a,st)&&!known.has(st.id+':'+a.id));
+ const ordinary=s.students.filter(st=>st.active!==false&&need(st,false));
+ const timed=s.students.filter(st=>need(st,true));
+ // Start independent network reads together, not one after another.
+ const [groups,timedData]=await Promise.all([
+   Promise.all(ordinary.map(async st=>({uid:st.id,items:await getDocs(subColl(st.id))}))),
+   timed.length?Promise.all([verifiedClock(),Promise.all(timed.map(async st=>({st,items:await getDocsFromServer(timedColl(st.id))})))]):Promise.resolve(null)
+ ]);
  for(const g of groups)for(const item of g.items.docs){
   if(s.attempts.some(x=>x.studentId===g.uid&&x.assignmentId===item.id))continue;
-  try{s.attempts.push(validateSubmission(s,g.uid,item.id,item.data().answers))}
+  try{s.attempts.push(validateSubmission(s,g.uid,item.id,item.data().answers,{includeCancelled:true}))}
   catch(e){console.warn('Invalid submission requires review: '+item.id)}
  }
- const timed=s.assignments.filter(a=>a.timed);
- if(timed.length){
-  const now=await verifiedClock();
-  const drafts=await Promise.all(s.students.map(async st=>({st,items:await getDocsFromServer(timedColl(st.id))})));
+ if(timedData){const [now,drafts]=timedData;
   for(const {st,items} of drafts)for(const item of items.docs){
-   const a=timed.find(a=>a.id===item.id&&assignedTo(a,st)),v=item.data();
-   if(!a||(!v.final&&now<a.endMs)||s.attempts.some(t=>t.studentId===st.id&&t.assignmentId===a.id))continue;
+   const a=s.assignments.find(a=>a.timed&&a.id===item.id&&assignedTo(a,st)),v=item.data();
+   if(!a||(!v.final&&(a.cancelled||now<a.endMs))||s.attempts.some(t=>t.studentId===st.id&&t.assignmentId===a.id))continue;
    try{s.attempts.push(gradeTimed(a,st.id,v.answers))}catch(e){console.warn('Invalid timed submission requires review: '+item.id)}
   }
  }
- return s;
 }
-export async function saveTeacher(s){
+export async function saveTeacher(s,{deleteFileId=null}={}){
  teacher();sizeGuard(s);let clean=plain(s);
  const next=new Map(),changes=[];
  for(const st of clean.students){
@@ -89,11 +100,25 @@ export async function saveTeacher(s){
  for(const id of lastTimedDocs.keys())if(!timedNext.has(id))throw Error('Keep timed exam history.');
  const fileNext=new Map(),fileWrites=[];
  for(const m of clean.materials.filter(m=>m.kind==='file')){const acl=fileAcl(m),j=JSON.stringify(acl);fileNext.set(m.id,j);if(lastFileAcls.get(m.id)!==j)fileWrites.push([m.id,acl]);}
- for(const id of lastFileAcls.keys())if(!fileNext.has(id)&&JSON.parse(lastFileAcls.get(id)).published)throw Error('Hide files before removing their metadata.');
+ for(const id of lastFileAcls.keys())if(!fileNext.has(id)&&(JSON.parse(lastFileAcls.get(id)).published||id!==deleteFileId))throw Error('Use Delete file to remove a hidden upload.');
+ let deleteRef=null,deleteChunks=[];
+ if(deleteFileId){
+  if(!lastFileAcls.has(deleteFileId)||fileNext.has(deleteFileId)||JSON.parse(lastFileAcls.get(deleteFileId)).published)throw Error('Hide the file before deleting it.');
+  deleteRef=doc(db,'auvoLibraryFiles',deleteFileId);
+  const [meta,chunks]=await Promise.all([getDocFromServer(deleteRef),getDocsFromServer(collection(deleteRef,'chunks'))]);
+  if(meta.exists()&&meta.data().published)throw Error('This file was published again. Refresh before deleting.');
+  if(!meta.exists()&&chunks.size)throw Error('File metadata is missing; cannot safely delete chunks.');
+  deleteChunks=chunks.docs.map(d=>d.ref);
+ }
  const expected=revision;
  await runTransaction(db,async tx=>{
   let existing=await tx.get(privateDoc);let r=existing.exists()?existing.data().revision:0;
   if(r!==expected)throw Error('Another device saved changes. Refresh before editing again.');
+  if(deleteRef){
+   const manifest=await tx.get(deleteRef);
+   if(manifest.exists()&&manifest.data().published)throw Error('This file was published again. Refresh.');
+   if(manifest.exists()){for(const ref of deleteChunks)tx.delete(ref);tx.delete(deleteRef);}
+  }
   tx.set(privateDoc,{state:clean,revision:expected+1,updatedAt:serverTimestamp()});
   for(const [id,v] of fileWrites)tx.update(doc(db,'auvoLibraryFiles',id),{...v,updatedAt:serverTimestamp()});
   for(const [id,v] of timedWrites)tx.set(examDoc(id),v);
@@ -101,12 +126,13 @@ export async function saveTeacher(s){
  });
  revision=expected+1;lastProjections=next;lastTimedDocs=timedNext;lastFileAcls=fileNext;
 }
-export async function loadStudent(){
- let uid=student();const snap=await getDoc(viewDoc(uid));if(!snap.exists()||!snap.data().active)throw Error('Account inactive.');
- const submissions=await getDocs(subColl(uid));
- const view=snap.data(),s=projectedState(uid,view,submissions.docs.map(d=>({id:d.id})));
+export async function loadStudent(preloadedView=null){
+ const uid=student();
+ const [view,submissions]=await Promise.all([preloadedView?Promise.resolve(preloadedView):getDocFromServer(viewDoc(uid)).then(s=>s.exists()?s.data():null),getDocs(subColl(uid))]);
+ if(!view||!view.active)throw Error('Account inactive.');
+ const s=projectedState(uid,view,submissions.docs.map(d=>({id:d.id})));
  if(s.assignments.some(a=>a.timed)){
-  const now=await verifiedClock(),drafts=await getDocsFromServer(timedColl(uid));
+  const [now,drafts]=await Promise.all([verifiedClock(),getDocsFromServer(timedColl(uid))]);
   s.timedServerNow=now;s.timedDraftIds=[];
   for(const d of drafts.docs){const a=s.assignments.find(a=>a.id===d.id&&a.timed);if(!a)continue;
    if(d.data().final||now>=a.endMs){if(!s.attempts.some(t=>t.assignmentId===a.id))s.attempts.push({id:a.id,assignmentId:a.id,studentId:uid,published:false});}

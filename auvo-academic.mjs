@@ -57,3 +57,17 @@ export function safeAcademic(a,student){
  const questions=a.questions.map(q=>({id:q.id,text:q.text,options:q.options.slice()}));
  return {...meta,questions,questionIds:questions.map(q=>q.id)};
 }
+
+/** Reversible cancellation: remove student access immediately, retain original questions and results. */
+export function cancelExam(s,id,cancelled=true){
+ const a=s.assignments.find(x=>x.id===id&&x.type==='quiz');
+ if(!a)throw Error('Exam not found.');
+ if(cancelled){
+  if(a.cancelled)return a;
+  a.cancelled=true;a.published=false;a.cancelledAt=new Date().toISOString();
+ }else{
+  if(!a.cancelled)return a;
+  a.cancelled=false;a.published=true;delete a.cancelledAt;
+ }
+ return a;
+}

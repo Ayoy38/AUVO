@@ -11,7 +11,7 @@ export function projectStudent(s,student){
  if(!student?.id)throw Error('No student selected.');
  const assignments={};
  for(const a of s.assignments) {
-  if(!a.published||!assignedTo(a,student))continue;
+  if(!a.published||a.cancelled||!assignedTo(a,student))continue;
   const projection=safeAcademic(a,student);
   if(projection)assignments[a.id]=projection;
  }
@@ -22,8 +22,8 @@ export function projectStudent(s,student){
   attendance:s.sessions.filter(sess=>members(s,sess).some(m=>m.id===student.id)||s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id)).map(sess=>({sessionId:sess.id,title:sess.title,date:sess.date,time:sess.time,duration:sess.duration,status:sess.status==='cancelled'?'cancelled':(s.attendance.find(a=>a.studentId===student.id&&a.sessionId===sess.id)?.status??'scheduled'),meetingUrl:sess.shareLink&&sess.status!=='cancelled'?sess.meetingUrl??'':''}))
  };
 }
-export function validateSubmission(s,studentId,assignmentId,answers){
- const st=s.students.find(x=>x.id===studentId&&x.active!==false),a=s.assignments.find(x=>x.id===assignmentId&&x.published);
+export function validateSubmission(s,studentId,assignmentId,answers,{includeCancelled=false}={}){
+ const st=s.students.find(x=>x.id===studentId&&x.active!==false),a=s.assignments.find(x=>x.id===assignmentId&&(x.published||(includeCancelled&&x.cancelled)));
  if(!st||!a||!assignedTo(a,st)||a.mode==='book'||a.timed||a.availability==='upcoming')throw Error('Submission not authorized.');
  if(!answers||typeof answers!=='object'||Array.isArray(answers)||Object.keys(answers).length!==a.questions.length||a.questions.some(q=>!Object.hasOwn(answers,q.id)||!Number.isInteger(answers[q.id])||answers[q.id]<0||answers[q.id]>=q.options.length))throw Error('Submission contains invalid answers.');
  const score=a.questions.filter(q=>answers[q.id]===q.answer).length;
@@ -35,7 +35,7 @@ export function projectedState(studentId,view,submissions){
  s.assignments=Object.values(view.assignments).map(a=>({...a,group:view.group,published:true,questions:a.questions.map(q=>({id:q.id,text:q.text,options:q.options.slice()}))}));
  s.materials=view.materials.filter(m=>m.kind!=='certificate').map(m=>({...m,group:view.group}));
  s.certificates=view.materials.filter(m=>m.kind==='certificate').map(m=>({id:m.id,studentId,name:m.studentName,template:m.template,reason:m.reason,date:m.date,issuedAt:m.issuedAt,revoked:false}));
- s.attempts=submissions.map(a=>({id:a.id,studentId,assignmentId:a.id,published:false}));
+ s.attempts=submissions.filter(a=>Object.hasOwn(view.assignments,a.id)).map(a=>({id:a.id,studentId,assignmentId:a.id,published:false}));
  for(const r of view.results){
   let prior=s.attempts.find(t=>t.assignmentId===r.assignmentId);
   if(!prior){prior={id:r.assignmentId,studentId,assignmentId:r.assignmentId};s.attempts.push(prior)}
