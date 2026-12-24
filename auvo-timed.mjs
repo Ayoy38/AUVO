@@ -32,3 +32,21 @@ export function gradeTimed(a,studentId,answers){
  }
  return {id:studentId+'_'+a.id,studentId,assignmentId:a.id,answers:{...answers},score:a.questions.filter(q=>answers[q.id]===q.answer).length,max:a.questions.length,published:false,timed:true};
 }
+export function changeTimedWindow(state,id,action,now,minutes=0){
+ const a=state.assignments.find(x=>x.id===id&&x.timed&&x.published&&!x.cancelled);
+ if(!a||!Number.isSafeInteger(now))throw Error('Exam or verified time unavailable.');
+ if(now>=a.endMs)throw Error('The exam has ended. Do not reopen a collected exam; make a new exam instead.');
+ if(action==='open'){
+  if(now>=a.startMs)throw Error('This exam is already open.');
+  const duration=a.endMs-a.startMs;
+  a.startMs=now;a.endMs=now+duration;
+  const p=Object.fromEntries(cairo.formatToParts(new Date(now)).map(x=>[x.type,x.value]));
+  a.examDate=p.year+'-'+p.month+'-'+p.day;a.examTime=p.hour+':'+p.minute;
+ }else if(action==='extend'){
+  if(now<a.startMs)throw Error('Open the exam before extending it.');
+  minutes=Number(minutes);
+  if(!Number.isInteger(minutes)||minutes<1||minutes>180||(a.endMs-a.startMs+minutes*60000)>10800000)throw Error('Choose a whole number of minutes; total duration cannot exceed 180 minutes.');
+  a.endMs+=minutes*60000;a.durationMinutes=(a.endMs-a.startMs)/60000;
+ }else throw Error('Invalid exam action.');
+ return a;
+}

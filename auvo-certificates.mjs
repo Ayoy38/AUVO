@@ -26,7 +26,7 @@ export function issueCertificate(s,d){
  const c={...clean,id:uid(),issuedAt:new Date().toISOString(),revoked:false};s.certificates.push(c);return c;
 }
 export function revokeCertificate(s,id,revoked=true){const c=(s.certificates??[]).find(c=>c.id===id);if(!c)throw Error('Certificate unavailable.');c.revoked=!!revoked;return c;}
-export function certificateProjection(s,studentId){return (s.certificates??[]).filter(c=>c.studentId===studentId&&!c.revoked).map(c=>({id:c.id,kind:'certificate',category:'Certificate',title:layout[c.template].title,chapter:'',url:'',studentName:c.name,template:c.template,reason:c.reason,date:c.date,issuedAt:c.issuedAt}));}
+export function certificateProjection(s,studentId){return (s.certificates??[]).filter(c=>c.studentId===studentId&&!c.revoked&&!c.termArchiveId).map(c=>({id:c.id,kind:'certificate',category:'Certificate',title:layout[c.template].title,chapter:'',url:'',studentName:c.name,template:c.template,reason:c.reason,date:c.date,issuedAt:c.issuedAt}));}
 export function certificateImage(c){const x=layout[c.template];if(!x)throw Error('Unknown certificate template.');return 'certificate_'+c.template+'.png';}
 function loadImage(src){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Certificate artwork could not load.'));i.src=src;});}
 function fit(c,text,box,font,scale){

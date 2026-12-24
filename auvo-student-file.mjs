@@ -1,3 +1,4 @@
+import {onVacation,vacationPaused} from './auvo-vacation.mjs';
 import {uid,validateText} from './core.mjs';
 import {cairoDate,members,monthSummary} from './auvo-daily.mjs';
 import {assignedTo} from './auvo-academic.mjs';
@@ -57,9 +58,9 @@ export function studentFile(s,id,month){
 }
 export function teacherTodo(s,today=cairoDate()){
  const active=s.students.filter(x=>x.active!==false);
- const unmarked=s.sessions.filter(x=>x.status!=='cancelled'&&x.date<=today&&members(s,x).some(st=>!s.attendance.some(a=>a.sessionId===x.id&&a.studentId===st.id)));
- const books=s.assignments.filter(a=>a.published&&!a.cancelled&&a.mode==='book'&&a.dueDate&&a.dueDate<=today).reduce((n,a)=>n+active.filter(st=>assignedTo(a,st)&&!a.reviews?.[st.id]?.released).length,0);
- return {today:unmarked.filter(x=>x.date===today).length,past:unmarked.filter(x=>x.date<today).length,books,results:s.attempts.filter(x=>!x.published).length,receivable:active.filter(st=>monthSummary(s,st.id,today.slice(0,7)).closing>0).length,tasks:(s.teacherTodos??[]).filter(x=>!x.done)};
+ const unmarked=onVacation(s,today)?[]:s.sessions.filter(x=>!vacationPaused(s,x)&&x.status!=='cancelled'&&!x.termArchiveId&&x.date<=today&&members(s,x).some(st=>!s.attendance.some(a=>a.sessionId===x.id&&a.studentId===st.id)));
+ const books=onVacation(s,today)?0:s.assignments.filter(a=>a.published&&!a.cancelled&&a.mode==='book'&&a.dueDate&&a.dueDate<=today).reduce((n,a)=>n+active.filter(st=>assignedTo(a,st)&&!a.reviews?.[st.id]?.released).length,0);
+ return {today:unmarked.filter(x=>x.date===today).length,past:unmarked.filter(x=>x.date<today).length,books,results:onVacation(s,today)?0:s.attempts.filter(x=>!x.published&&!x.termArchiveId).length,receivable:active.filter(st=>monthSummary(s,st.id,today.slice(0,7)).closing>0).length,tasks:(s.teacherTodos??[]).filter(x=>!x.done)};
 }
 export function addTodo(s,text,due=''){
  if(due){const dt=new Date(due+'T12:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(due)||!Number.isFinite(+dt)||dt.toISOString().slice(0,10)!==due)throw Error('Choose a valid due date.');}
@@ -82,4 +83,42 @@ export function billingProgress(s,id,today=cairoDate(),target=8){
  let count=0;for(const r of rows){const apply=Math.min(credit,r.remaining);credit-=apply;if(r.remaining>apply)count++;}
  if(balance<=0)count=0;
  return {count,target,ratio:Math.min(1,count/target),due:count>=target&&balance>0,beyond:Math.max(0,count-target),balance};
+}
+
+// Historical starting point. Never create a financial charge or a receipt from an estimated count.
+// Count only sessions after the latest actual payment or manually recorded historical payment date.
+function realDate(d){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;}
+function previousDate(d){let dt=new Date(d+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()-1);return dt.toISOString().slice(0,10);}
+function attendedDates(s,id,today=cairoDate()){
+ const ds=new Map(s.sessions.filter(x=>x.status!=='cancelled'&&x.date<=today).map(x=>[x.id,x.date]));
+ return s.attendance.filter(a=>a.studentId===id&&a.status==='present'&&ds.has(a.sessionId)).map(a=>({date:ds.get(a.sessionId),free:a.free===true})).sort((a,b)=>a.date.localeCompare(b.date));
+}
+export function startingRecordDefaults(s,id,today=cairoDate()){
+ const st=s.students.find(x=>x.id===id);if(!st)throw Error('Student not found.');const prior=st.paymentStart??{};
+ const latest=receiptCredit(s,id).filter(x=>realDate(x.date)&&x.date<=today).sort((a,b)=>b.date.localeCompare(a.date))[0]?.date??'';
+ const earliest=attendedDates(s,id,today)[0]?.date;
+ const lastPaidDate=prior.lastPaidDate??latest;
+ const defaultThrough=earliest?previousDate(earliest):previousDate(today);
+ return {lastPaidDate,throughDate:prior.throughDate??(lastPaidDate&&lastPaidDate>defaultThrough?lastPaidDate:defaultThrough),previousLessons:prior.previousLessons??0};
+}
+export function savePaymentStart(s,id,{lastPaidDate,throughDate,previousLessons},today=cairoDate()){
+ const st=s.students.find(x=>x.id===id&&!x.replacedBy);if(!st)throw Error('Student not found.');
+ lastPaidDate=String(lastPaidDate??'');throughDate=String(throughDate??'');const n=Number(previousLessons);
+ if(lastPaidDate&&(!realDate(lastPaidDate)||lastPaidDate>today))throw Error('Choose a valid past payment date.');
+ if(!realDate(throughDate)||throughDate>today||(lastPaidDate&&throughDate<lastPaidDate)||!Number.isInteger(n)||n<0||n>1000)throw Error('Check the starting count and cutoff date.');
+ if(n>0&&attendedDates(s,id,today).some(a=>(!lastPaidDate||a.date>lastPaidDate)&&a.date<=throughDate))throw Error('The cutoff overlaps attendance already saved in AUVO. Set the cutoff before the first recorded lesson to avoid counting it twice.');
+ st.paymentStart={lastPaidDate,throughDate,previousLessons:n};
+ return st.paymentStart;
+}
+export function paymentCycle(s,id,today=cairoDate(),target=8){
+ const st=s.students.find(x=>x.id===id);if(!st)throw Error('Student not found.');
+ const opening=st.paymentStart??{},real=receiptCredit(s,id).filter(x=>realDate(x.date)&&x.date<=today).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const lastDate=[opening.lastPaidDate||'',real?.date||''].sort().pop()||'';
+ const useOpening=!!st.paymentStart&&(!real?.date||real.date<=(opening.lastPaidDate??''));
+ const prior=useOpening?opening.previousLessons??0:0;
+ // No count outside AUVO unless explicitly supplied by teacher. Same-date payment/lesson order cannot be inferred.
+ const recorded=attendedDates(s,id,today).filter(a=>(!lastDate||a.date>lastDate)&&(!useOpening||!prior||a.date>opening.throughDate)).length;
+ const free=attendedDates(s,id,today).filter(a=>a.free&&(!lastDate||a.date>lastDate)&&(!useOpening||!prior||a.date>opening.throughDate)).length;
+ const count=prior+recorded,chargeable=Math.max(0,count-free),b=billingProgress(s,id,today,target),due=chargeable>=target||b.due;
+ return {lastDate,amount:real?.date===lastDate?real.amount:null,prior,recorded,free,count,chargeable,target,ratio:Math.min(1,chargeable/target),due,beyond:Math.max(0,chargeable-target),outstanding:b.count,balance:b.balance,openingKnown:!!st.paymentStart};
 }

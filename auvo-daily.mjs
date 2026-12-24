@@ -1,3 +1,4 @@
+import {onVacation,vacationPaused} from './auvo-vacation.mjs';
 import {uid,validateText} from './core.mjs';
 export function cairoDate(t=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(t)}
 function validDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error('Choose a date.');let d=new Date(s+'T12:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==s)throw Error('Choose a valid date.');return s}
@@ -18,6 +19,7 @@ export function addSeries(state,data){
  const seriesId=uid(),memberIds=learners.map(s=>s.id),sessions=[];const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
  for(let i=0;i<repeat;i++){
   const on=plusDays(date,i*7);
+  if(onVacation(state,on))throw Error('That date is during vacation. Choose another date.');
   if(state.sessions.some(s=>s.date===on&&minute(s.time)<minute(time)+duration&&minute(time)<minute(s.time)+s.duration&&s.status!=='cancelled'&&members(state,s).some(m=>memberIds.includes(m.id))))throw Error('An overlapping lesson starts at '+on+' '+time+'. Review scheduling before adding.');
   sessions.push({id:uid(),seriesId,title,group,scope,studentId:targetId,date:on,time,duration,memberIds,meetingUrl:link,status:'planned',shareLink:!!data.shareLink})
  }
@@ -27,6 +29,7 @@ export function markDaily(state,sid,studentId,status){
  if(!['present','absent','cancelled'].includes(status))throw Error('Invalid attendance.');
  const sess=state.sessions.find(s=>s.id===sid),st=state.students.find(s=>s.id===studentId);
  if(!sess||!st||!members(state,sess).some(x=>x.id===studentId))throw Error('Not in this lesson.');
+ if(vacationPaused(state,sess))throw Error('Lesson paused for vacation. Resume vacation first.');
  if(sess.status==='cancelled'&&status!=='cancelled')throw Error('Restore the cancelled lesson first.');
  const old=state.attendance.find(x=>x.sessionId===sid&&x.studentId===studentId);if(old?.status===status)return false;
  const base=state.ledger.filter(x=>x.kind==='charge'&&x.sessionId===sid&&x.studentId===studentId).reduce((a,x)=>a+x.amount,0);

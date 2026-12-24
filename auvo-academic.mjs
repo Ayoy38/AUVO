@@ -24,7 +24,8 @@ export function saveBookReview(s,id,stId,d){
  const scored=d.score!==''||d.max!=='';
  const score=scored?Number(d.score):null,max=scored?Number(d.max):null;
  if(scored&&(d.score===''||d.max===''||!Number.isFinite(score)||!Number.isFinite(max)||max<=0||max>1000||score<0||score>max))throw Error('Enter a score between zero and the maximum, or leave both blank.');
- const r={status:d.status,score,max,feedback:optional(d.feedback,600),...(d.noScore?{noScore:true}:{})};
+ const submittedAt=s.paperSubmissions?.[stId]?.[id]?.submittedAt??a.reviews?.[stId]?.draft?.submittedAt??a.reviews?.[stId]?.released?.submittedAt;
+ const r={status:d.status,score,max,feedback:optional(d.feedback,600),...(d.noScore?{noScore:true}:{}),...(Number.isFinite(submittedAt)&&submittedAt>0?{submittedAt}:{})};
  a.reviews??={};a.reviews[stId]={...a.reviews[stId],draft:r};
  if(d.release)a.reviews[stId].released={...r};
  return r;
@@ -51,7 +52,7 @@ export function safeAcademic(a,student){
  if(a.timed)return {...meta,timed:true,startMs:a.startMs,endMs:a.endMs,durationMinutes:a.durationMinutes,questions:[]};
  if(a.mode==='book'){
   const r=a.reviews?.[student.id]?.released;
-  return {...meta,book:a.book,chapter:a.chapter,pages:a.pages,review:r?{status:r.status,score:r.score,max:r.max,feedback:r.feedback}:null,questions:[]};
+  return {...meta,book:a.book,chapter:a.chapter,pages:a.pages,review:r?{status:r.status,score:r.score,max:r.max,feedback:r.feedback,...(r.submittedAt?{submittedAt:r.submittedAt}:{})}:null,questions:[]};
  }
  // The Firestore submission rules require questionIds; omit it completely when unavailable.
  if(meta.availability!=='open')return {...meta,questions:[]};

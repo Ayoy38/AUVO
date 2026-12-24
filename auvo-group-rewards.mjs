@@ -33,8 +33,8 @@ export async function prepareGroupAvatar(file,{dimension=180,maxDataLength=22000
 }
 export function awardGroupReward(s,g,{title,reason},today=cairoDate()){
  group(s,g);const clean=validateText(title,80),note=String(reason??'').trim();if(note.length>160)throw Error('Keep the reward reason under 160 characters.');
- const p=ensure(s,g);if(p.rewards.length>=60)throw Error('Reward history is full. Remove old revoked rewards before adding more.');
+ const p=ensure(s,g);if(p.rewards.filter(r=>!r.termArchiveId).length>=60)throw Error('Reward history is full. Remove old revoked rewards before adding more.');
  const reward={id:uid(),title:clean,reason:note,date:today,createdAt:new Date().toISOString(),revoked:false};p.rewards.push(reward);return reward;
 }
 export function revokeGroupReward(s,g,id){const p=find(s,group(s,g)),r=p?.rewards.find(x=>x.id===id);if(!r)throw Error('Reward not found.');r.revoked=true;}
-export function groupIdentity(s,g){const p=find(s,g);return p?{group:g,avatar:p.avatar,image:p.image??'',rewards:p.rewards.filter(r=>!r.revoked).map(({id,title,reason,date,createdAt})=>({id,title,reason,date,createdAt}))}:null;}
+export function groupIdentity(s,g){const p=find(s,g);return p?{group:g,avatar:p.avatar,image:p.image??'',rewards:p.rewards.filter(r=>!r.revoked&&!r.termArchiveId).map(({id,title,reason,date,createdAt})=>({id,title,reason,date,createdAt}))}:null;}

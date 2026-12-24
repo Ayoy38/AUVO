@@ -1,3 +1,4 @@
+import {vacationPaused} from './auvo-vacation.mjs';
 import {uid,validateText} from './core.mjs';
 import {cairoDate,meetingLink,members,markDaily} from './auvo-daily.mjs';
 
@@ -60,13 +61,13 @@ export function stopWeekly(s,id,today=cairoDate()){
 }
 export function markRemainingPresent(s,sid,today=cairoDate()){
  const sess=s.sessions.find(x=>x.id===sid);
- if(!sess||sess.status==='cancelled'||sess.date>today)throw Error('Choose a lesson that has taken place.');
+ if(!sess||vacationPaused(s,sess)||sess.status==='cancelled'||sess.date>today)throw Error('Choose a lesson that has taken place and is not paused.');
  let n=0;for(const st of members(s,sess)){if(!s.attendance.some(a=>a.sessionId===sid&&a.studentId===st.id)){markDaily(s,sid,st.id,'present');n++;}}return n;
 }
 
 export function saveLessonSummary(s,id,data,today=cairoDate()){
  const sess=s.sessions.find(x=>x.id===id);
- if(!sess||sess.status==='cancelled'||sess.date>today)throw Error('Choose a completed or current lesson.');
+ if(!sess||vacationPaused(s,sess)||sess.status==='cancelled'||sess.date>today)throw Error('Choose a completed or current lesson that is not paused.');
  const field=(v,max)=>{const t=String(v??'').trim();if(t.length>max)throw Error('Lesson notes are too long.');return t;};
  const lessonSummary=field(data.lessonSummary,1500),nextLesson=field(data.nextLesson,800),lessonPrivate=field(data.lessonPrivate,1000);
  Object.assign(sess,{lessonSummary,nextLesson,lessonPrivate,shareSummary:!!data.shareSummary&&!!lessonSummary});
@@ -74,5 +75,5 @@ export function saveLessonSummary(s,id,data,today=cairoDate()){
 }
 export function previousLessonPlan(s,sess){
  const same=x=>sess.scope==='individual'?x.scope==='individual'&&x.studentId===sess.studentId:x.scope!=='individual'&&x.group===sess.group;
- return s.sessions.filter(x=>x.id!==sess.id&&same(x)&&x.status!=='cancelled'&&x.nextLesson&&(x.date+' '+x.time)<(sess.date+' '+sess.time)).sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time))[0]??null;
+ return s.sessions.filter(x=>x.id!==sess.id&&same(x)&&x.status!=='cancelled'&&!x.termArchiveId&&x.nextLesson&&(x.date+' '+x.time)<(sess.date+' '+sess.time)).sort((a,b)=>(b.date+' '+b.time).localeCompare(a.date+' '+a.time))[0]??null;
 }

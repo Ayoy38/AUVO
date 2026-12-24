@@ -208,3 +208,21 @@ body[data-appearance=light] dialog{background:rgba(255,250,240,.90);backdrop-fil
 .avatar-upload{display:grid;place-items:center;border-radius:50%;border:1px dashed #ac8452;font-size:2rem;color:#8a6634;background:#fffdf2}
 @media(max-width:650px){.personal-avatar.top-avatar{width:38px;height:38px}.top .row{gap:5px}.top .row>div{min-width:0}.top strong{overflow-wrap:anywhere}}
 .billing-progress{min-width:130px;width:100%;margin:7px 0}.billing-progress .progress-bar{height:9px;margin-top:5px}.billing-progress .progress-bar>span{display:block;min-width:0}.availability-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:10px}.availability-slot{padding:14px;border-radius:17px;min-width:0;border:1px solid;line-height:1.45}.availability-slot.free{background:#dff2dfbd;color:#31583b;border-color:#8dbd97}.availability-slot.booked{background:#f9d8d9df;color:#8b373b;border-color:#d9949b}.availability-slot.free .btn{color:#31583b}.planner-alerts{margin:12px 0 16px;padding-bottom:12px;border-bottom:1px solid #d4bfa1;display:grid;gap:7px}.planner-alerts details summary{margin:8px 0}.planner-alerts .row{gap:6px}
+.lesson-checklist{position:relative;padding:12px 14px;margin:10px 0;border-radius:18px;border:1px solid #d4c4a8;background:#fffdfa35;display:grid;gap:8px}
+.lesson-checklist.checklist-urgent{border:1.5px solid #dd7778;background:#ffefec70}
+.urgent-pill{background:#fbd7d6!important;border-color:#d2686b!important;color:#812b32!important;font-weight:700}
+.checklist-step{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-top:1px solid #e5d7c7;padding:9px 4px;align-items:center}
+.checklist-step.step-urgent{background:#fff0ed6b;border-radius:10px;color:#852d33}
+.checklist-step.step-urgent strong{color:#852d33}.checklist-step.step-done strong{color:#35643d}
+body[data-appearance=original] .lesson-checklist{background:#35205088;border-color:#d8baf0}body[data-appearance=original] .lesson-checklist.checklist-urgent{background:#6b30486b;border-color:#eea0a3}body[data-appearance=original] .checklist-step.step-urgent strong{color:#ffd5d5}body[data-appearance=original] .checklist-step.step-done strong{color:#bbebbc}
+@media(max-width:650px){.lesson-checklist{padding:10px}.checklist-step .row{flex:1 1 100%}.checklist-step .row .btn{flex:1}}
+
+/* AUVO private birthday */
+.birthday-teacher {margin:12px 0;padding:12px;border-radius:18px;background:rgba(255,255,255,.19)}
+.birthday-celebration {position:relative;overflow:hidden;text-align:center;border:1px solid #d8ab63;border-radius:24px;padding:20px 14px;margin:15px 0;background:linear-gradient(120deg,#fff5da,#ffe3ed,#e2f5ff);color:#4f3261;box-shadow:0 8px 30px #a87ec12a}
+.birthday-celebration h2 {color:#80476c;margin:6px 0}
+.birthday-celebration p {color:#4f3261}
+.birthday-cake {font-size:48px;line-height:1.2}
+.birthday-sparkles {color:#bb722d;font-size:24px;animation:birthday-drift 1.1s ease-in-out 4 alternate}
+@keyframes birthday-drift {from{transform:translateY(-6px) scale(.8);opacity:.4}to{transform:translateY(4px) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.birthday-sparkles{animation:none}}
