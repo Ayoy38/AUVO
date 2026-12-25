@@ -253,3 +253,19 @@ body[data-appearance=original] .lesson-checklist{background:#35205088;border-col
   body .art-icon img,body[data-appearance=light] .art-icon img{filter:none}
 }
 @media(prefers-reduced-transparency:reduce){body :is(.card,.glass,.side,.top,.login,.nav-mobile,dialog),body[data-appearance=light] :is(.card,.glass,.side,.top,.login,.nav-mobile,dialog){backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Simple private attendance/payment calendar, with no additional image downloads. */
+.payment-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:10px 0}
+.payment-calendar>small{text-align:center;white-space:nowrap;font-size:.8rem}
+.pay-day{font:inherit;font-size:1rem;color:inherit;min-width:0;min-height:42px;padding:6px 0;border-radius:10px;background:#ffffff24;border:1px solid #bbb1d1;cursor:pointer;text-align:center}
+.pay-day.regular{border:2px solid #c59b63}.pay-day.present,.pay-day.pending{background:#d9f3dc;color:#195d37;border:1px solid #87b78e;font-weight:bold;opacity:1}
+.pay-day.pending{border:2px dashed #479a5d}.pay-day:disabled:not(.present){opacity:.42;cursor:default}.pay-day.present:disabled{cursor:default}
+.money-good{color:#217b45!important}.money-due{color:#b5404c!important}
+@media(max-width:370px){.payment-calendar{gap:3px}.pay-day{min-height:39px;font-size:.88rem}}
+.payment-table{border-collapse:separate;border-spacing:0 7px;width:100%;table-layout:fixed;font-size:1rem;margin:8px 0}
+.payment-table th{text-align:left;font-size:.9rem;padding:3px 8px}
+.payment-table th:first-child{width:63%}.payment-table td{vertical-align:top;padding:10px 8px;border:1px solid var(--edge);background:rgba(255,255,255,.15)}
+.payment-table td:first-child{border-radius:13px 0 0 13px;border-right:0}.payment-table td:last-child{border-radius:0 13px 13px 0}
+.lesson-date-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.lesson-date{display:inline-flex;align-items:center;gap:4px;border:1px solid #abd2b4;background:#e1f5e5;color:#225a38;border-radius:8px;padding:4px 6px;font-size:.88rem;line-height:1.15}
+.lesson-date.date-unpaid{border-color:#e0c6a2;background:#fff5e5;color:#694b22}.remaining-label{display:block;margin:4px 0}.payment-table td .btn{display:block;width:100%;margin-top:6px;white-space:normal;padding:7px 5px;min-height:36px}
+@media(max-width:380px){.payment-table td{padding:7px 5px}.payment-table th:first-child{width:59%}.lesson-date{font-size:.8rem}}

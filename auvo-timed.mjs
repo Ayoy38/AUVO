@@ -1,4 +1,4 @@
-import {safeQuestion,gradeAttempt} from './auvo-written.mjs?v=14';
+import {safeQuestion,gradeAttempt} from './auvo-written.mjs?v=16';
 // Server-backed fixed-window exam metadata. Cairo wall-time conversion rejects ambiguous DST times.
 const cairo=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function cairoMillis(date,time){

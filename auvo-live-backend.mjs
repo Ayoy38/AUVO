@@ -1,13 +1,13 @@
-import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=14';
-import {validateAnswers} from './auvo-written.mjs?v=14';
-import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=14';
+import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=16';
+import {validateAnswers} from './auvo-written.mjs?v=16';
+import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=16';
 // Loaded only from the real AUVO login, not the existing demo.
 // All credentials stay in Firebase Auth; no password written to Firestore or localStorage.
-import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=14';
-import {assignedTo} from './auvo-academic.mjs?v=14';
-import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=14';
+import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=16';
+import {assignedTo} from './auvo-academic.mjs?v=16';
+import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=16';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
-import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=14';
+import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=16';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
 const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')

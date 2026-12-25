@@ -1,9 +1,9 @@
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=14';
-import {uid} from './core.mjs?v=14';
-import {cairoDate,members} from './auvo-daily.mjs?v=14';
-import {dayOf,addDays} from './auvo-timetable.mjs?v=14';
-import {assignedTo,examAudience} from './auvo-academic.mjs?v=14';
-import {selectedAudience} from './auvo-groups.mjs?v=14';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=16';
+import {uid} from './core.mjs?v=16';
+import {cairoDate,members} from './auvo-daily.mjs?v=16';
+import {dayOf,addDays} from './auvo-timetable.mjs?v=16';
+import {assignedTo,examAudience} from './auvo-academic.mjs?v=16';
+import {selectedAudience} from './auvo-groups.mjs?v=16';
 const validTime=t=>typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -16,7 +16,7 @@ export function removeAvailability(s,id){s.availability=(s.availability??[]).fil
 export function availabilityForDate(s,date){
  if(onVacation(s,date))return {windows:[],free:[],booked:[],vacation:true};
  const windows=(s.availability??[]).filter(x=>x.weekday===dayOf(date)).sort((a,b)=>a.start.localeCompare(b.start));
- const booked=s.sessions.filter(x=>x.date===date&&x.status!=='cancelled').map(x=>({id:x.id,title:x.title,start:minute(x.time),end:minute(x.time)+x.duration}));
+ const booked=s.sessions.filter(x=>!x.historical&&x.date===date&&x.status!=='cancelled').map(x=>({id:x.id,title:x.title,start:minute(x.time),end:minute(x.time)+x.duration}));
  for(const x of (s.weeklyTimetable??[]).filter(x=>x.active!==false&&x.start<=date&&x.weekday===dayOf(date))){const matched=s.sessions.some(z=>z.date===date&&(z.weeklySlotId===x.id||(z.time===x.time&&z.duration===x.duration&&(x.target.startsWith('group:')?z.scope!=='individual'&&z.group===x.target.slice(6):z.scope==='individual'&&z.studentId===x.target.slice(8)))));if(!matched)booked.push({id:x.id,title:x.title,start:minute(x.time),end:minute(x.time)+x.duration});}
  booked.sort((a,b)=>a.start-b.start);
  const free=[];
@@ -38,7 +38,7 @@ export function readiness(s,sess){
 }
 export function prepAlerts(s,today=cairoDate()){
  if(onVacation(s,today))return [];
- return s.sessions.filter(x=>!vacationPaused(s,x)&&x.status!=='cancelled'&&!x.termArchiveId&&x.date>=today&&x.date<=addDays(today,1)&&members(s,x).some(st=>st.active!==false)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(sess=>({sess,...readiness(s,sess)})).filter(x=>!x.exam||!x.homework);
+ return s.sessions.filter(x=>!x.historical&&!vacationPaused(s,x)&&x.status!=='cancelled'&&!x.termArchiveId&&x.date>=today&&x.date<=addDays(today,1)&&members(s,x).some(st=>st.active!==false)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(sess=>({sess,...readiness(s,sess)})).filter(x=>!x.exam||!x.homework);
 }
 export function togglePrepSkip(s,id,kind){const x=s.sessions.find(x=>x.id===id&&x.status!=='cancelled');if(!x||!['exam','homework'].includes(kind))throw Error('Lesson not available.');const k=kind==='exam'?'skipExam':'skipHomework';x[k]=!x[k];return x[k];}
 export function assertSessionAudience(s,target,excluded,id){if(!id)return;const x=s.sessions.find(x=>x.id===id&&x.status!=='cancelled'),ids=(typeof target==='object'?examAudience(s,target):selectedAudience(s,target,excluded??[])).map(st=>st.id);if(!x||!members(s,x).filter(st=>st.active!==false).every(st=>ids.includes(st.id)))throw Error('Choose all active students of this lesson.');}
@@ -68,7 +68,7 @@ const cairoClock=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'
 function cairoWall(now){const f=Object.fromEntries(cairoClock.formatToParts(new Date(now)).map(x=>[x.type,x.value]));return Date.parse(f.year+'-'+f.month+'-'+f.day+'T'+f.hour+':'+f.minute+':00Z');}
 export function lessonChecklist(s,sess,now=Date.now()){
  if(vacationPaused(s,sess))return null;
- if(sess.status==='cancelled'||sess.termArchiveId)return null;
+ if(sess.historical||sess.status==='cancelled'||sess.termArchiveId)return null;
  const roster=members(s,sess).filter(st=>!st.replacedBy);
  if(!roster.length)return null;
  const current=cairoWall(now),start=Date.parse(sess.date+'T'+sess.time+':00Z');
@@ -80,7 +80,7 @@ export function lessonChecklist(s,sess,now=Date.now()){
   let day=a.examDate;if(kind==='homework'){const d=new Date(a.createdAt??'');day=Number.isFinite(+d)?cairoDate(d):'';}
   if(day!==sess.date)return false;
   // Do not let one unlinked assignment satisfy two lessons for the same group on the same date.
-  const candidates=s.sessions.filter(x=>x.status!=='cancelled'&&x.date===day&&members(s,x).filter(st=>!st.replacedBy).length>0&&members(s,x).filter(st=>!st.replacedBy).every(st=>assignedTo(a,st))&&(kind!=='quiz'||!a.examTime||x.time===a.examTime));
+  const candidates=s.sessions.filter(x=>!x.historical&&x.status!=='cancelled'&&x.date===day&&members(s,x).filter(st=>!st.replacedBy).length>0&&members(s,x).filter(st=>!st.replacedBy).every(st=>assignedTo(a,st))&&(kind!=='quiz'||!a.examTime||x.time===a.examTime));
   return candidates.length===1&&candidates[0].id===sess.id;
  };
  const exam=s.assignments.some(a=>matching(a)&&a.type==='quiz'&&belongs(a,'quiz'));

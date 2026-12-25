@@ -1,5 +1,5 @@
-import {FILE_CHUNK,prepareFile,assembleFile} from './auvo-library.mjs?v=14';
-import {cairoDate} from './auvo-daily.mjs?v=14';
+import {FILE_CHUNK,prepareFile,assembleFile} from './auvo-library.mjs?v=16';
+import {cairoDate} from './auvo-daily.mjs?v=16';
 export const PAPER_MAX=1024*1024;
 export async function preparePaper(file){
  if(!file||!Number.isInteger(file.size)||file.size<1)throw Error('Choose a clear photo or PDF up to 1 MB.');

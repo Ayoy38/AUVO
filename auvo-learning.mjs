@@ -1,7 +1,7 @@
-import {isWritten,validQuestion,assertRelease,maxMarks} from './auvo-written.mjs?v=14';
-import {uid} from './core.mjs?v=14';
-import {assignedTo} from './auvo-academic.mjs?v=14';
-import {cairoDate} from './auvo-daily.mjs?v=14';
+import {isWritten,validQuestion,assertRelease,maxMarks} from './auvo-written.mjs?v=16';
+import {uid} from './core.mjs?v=16';
+import {assignedTo} from './auvo-academic.mjs?v=16';
+import {cairoDate} from './auvo-daily.mjs?v=16';
 
 export const quickFeedback=['Excellent work!','Well done!','Review the lesson.','Practice a little more.','Check your answers carefully.','Great improvement!'];
 export const BANK_MAX=150;

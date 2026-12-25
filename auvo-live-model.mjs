@@ -1,14 +1,14 @@
-import {gradeAttempt,needsWrittenReview,safeQuestion} from './auvo-written.mjs?v=14';
-import {vacationPeriods,vacationPaused} from './auvo-vacation.mjs?v=14';
-import {birthdayValue} from './auvo-birthday.mjs?v=14';
-import {personalAvatarProjection} from './auvo-student-avatar.mjs?v=14';
-import {groupIdentity} from './auvo-group-rewards.mjs?v=14';
-import {materialVisible,safeMaterial} from './auvo-library.mjs?v=14';
-import {certificateProjection} from './auvo-certificates.mjs?v=14';
-import {initialState} from './core.mjs?v=14';
-import {assignedTo,safeAcademic} from './auvo-academic.mjs?v=14';
-import {mistakeItems,homeworkStreak} from './auvo-learning.mjs?v=14';
-import {members} from './auvo-daily.mjs?v=14';
+import {gradeAttempt,needsWrittenReview,safeQuestion} from './auvo-written.mjs?v=16';
+import {vacationPeriods,vacationPaused} from './auvo-vacation.mjs?v=16';
+import {birthdayValue} from './auvo-birthday.mjs?v=16';
+import {personalAvatarProjection} from './auvo-student-avatar.mjs?v=16';
+import {groupIdentity} from './auvo-group-rewards.mjs?v=16';
+import {materialVisible,safeMaterial} from './auvo-library.mjs?v=16';
+import {certificateProjection} from './auvo-certificates.mjs?v=16';
+import {initialState} from './core.mjs?v=16';
+import {assignedTo,safeAcademic} from './auvo-academic.mjs?v=16';
+import {mistakeItems,homeworkStreak} from './auvo-learning.mjs?v=16';
+import {members} from './auvo-daily.mjs?v=16';
 export function emptyLiveState(){
  const s=initialState();
  return {...s,students:[],sessions:[],attendance:[],ledger:[],questions:[],assignments:[],attempts:[],materials:[],certificates:[],monthlyPlans:[],groupCatalog:[],weeklyTimetable:[],paymentAllocations:[],teacherTodos:[],groupProfiles:[],questionBank:[],termArchives:[],activeTerm:'Term 1',availability:[],bookChecks:{},notes:''};

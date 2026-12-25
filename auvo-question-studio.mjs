@@ -1,5 +1,5 @@
-import {writtenTypes,validQuestion} from './auvo-written.mjs?v=14';
-import {uid} from './core.mjs?v=14';
+import {writtenTypes,validQuestion} from './auvo-written.mjs?v=16';
+import {uid} from './core.mjs?v=16';
 export const AI_SOURCE_LIMIT=35000;
 export const AI_FILE_LIMIT=8*1024*1024;
 export const freshAI=()=>({mode:'generate',type:'mixed',count:'10',level:'Grade 6',difficulty:'mixed',language:'English',topic:'',source:'',attach:false,consent:false,prompt:'',response:''});

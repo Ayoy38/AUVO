@@ -1,7 +1,7 @@
-import {safeQuestion,validatedTotalMarks} from './auvo-written.mjs?v=14';
-import {selectedAudience,audienceOptions,groupNames} from './auvo-groups.mjs?v=14';
-import {timedWindow} from './auvo-timed.mjs?v=14';
-import {uid,validateText,publishAssignment} from './core.mjs?v=14';
+import {safeQuestion,validatedTotalMarks} from './auvo-written.mjs?v=16';
+import {selectedAudience,audienceOptions,groupNames} from './auvo-groups.mjs?v=16';
+import {timedWindow} from './auvo-timed.mjs?v=16';
+import {uid,validateText,publishAssignment} from './core.mjs?v=16';
 const dateOk=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const optional=(v,max)=>{v=String(v??'').trim();if(v.length>max)throw Error('Text is too long.');return v};
 export function academicMembers(s,target,excludedIds=[]){return selectedAudience(s,target,excludedIds)}
