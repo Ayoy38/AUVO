@@ -1,6 +1,6 @@
-import {uid,validateText} from './core.mjs';
-import {groupNames} from './auvo-groups.mjs';
-import {cairoDate} from './auvo-daily.mjs';
+import {uid,validateText} from './core.mjs?v=14';
+import {groupNames} from './auvo-groups.mjs?v=14';
+import {cairoDate} from './auvo-daily.mjs?v=14';
 export const avatarOptions=[
  ['mascot','AUVO Mascot','auvo-mascot.png'],
  ['explorers','Star Explorers','icon-progress.png'],

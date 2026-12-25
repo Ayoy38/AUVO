@@ -1,6 +1,6 @@
-import {uid,validateText} from './core.mjs';
-import {cairoDate} from './auvo-daily.mjs';
-import {cairoMillis} from './auvo-timed.mjs';
+import {uid,validateText} from './core.mjs?v=14';
+import {cairoDate} from './auvo-daily.mjs?v=14';
+import {cairoMillis} from './auvo-timed.mjs?v=14';
 
 const current=x=>!x?.termArchiveId;
 const before=(date,time,now)=>{try{return cairoMillis(date,time||'00:00')<=now;}catch{return date<cairoDate(new Date(now));}};

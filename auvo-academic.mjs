@@ -1,11 +1,37 @@
-import {selectedAudience} from './auvo-groups.mjs';
-import {timedWindow} from './auvo-timed.mjs';
-import {uid,validateText,publishAssignment} from './core.mjs';
+import {safeQuestion,validatedTotalMarks} from './auvo-written.mjs?v=14';
+import {selectedAudience,audienceOptions,groupNames} from './auvo-groups.mjs?v=14';
+import {timedWindow} from './auvo-timed.mjs?v=14';
+import {uid,validateText,publishAssignment} from './core.mjs?v=14';
 const dateOk=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const optional=(v,max)=>{v=String(v??'').trim();if(v.length>max)throw Error('Text is too long.');return v};
 export function academicMembers(s,target,excludedIds=[]){return selectedAudience(s,target,excludedIds)}
 export function assignedTo(a,st){return Array.isArray(a.memberIds)?a.memberIds.includes(st.id):a.group===st.group}
-export function targetInfo(s,target,excludedIds=[]){let list=academicMembers(s,target,excludedIds);return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:target.startsWith('student:')?list[0].name:list[0].group}}
+const multiAudience=d=>d&&typeof d==='object'&&(Object.hasOwn(d,'groupTargets')||Object.hasOwn(d,'extraStudentIds'));
+export function examAudienceOptions(s,d){
+ if(!multiAudience(d))return audienceOptions(s,d?.target||'group:'+d?.group);
+ const groups=Array.isArray(d.groupTargets)?d.groupTargets:[],extras=Array.isArray(d.extraStudentIds)?d.extraStudentIds:[];
+ return [...new Map(s.students.filter(st=>st.active!==false&&!st.replacedBy&&(groups.includes(st.group)||extras.includes(st.id))).map(st=>[st.id,st])).values()];
+}
+export function examAudience(s,d){
+ if(!multiAudience(d))return selectedAudience(s,d?.target||'group:'+d?.group,d?.excludedIds??[]);
+ const groups=d.groupTargets??[],extras=d.extraStudentIds??[],excluded=d.excludedIds??[];
+ const knownGroups=groupNames(s);
+ if(!Array.isArray(groups)||groups.some(g=>typeof g!=='string'||!knownGroups.includes(g))||!Array.isArray(extras)||extras.some(id=>typeof id!=='string'||!s.students.some(st=>st.id===id&&st.active!==false&&!st.replacedBy)))throw Error('The selection changed. Choose the groups or individual recipients again.');
+ const all=examAudienceOptions(s,d);
+ if(!Array.isArray(excluded)||excluded.some(id=>typeof id!=='string'||!all.some(st=>st.id===id)))throw Error('The exclusions changed. Choose the recipients again.');
+ const list=all.filter(st=>!excluded.includes(st.id));
+ if(!list.length)throw Error('Choose at least one active recipient.');
+ return list;
+}
+export function targetInfo(s,target,excludedIds=[]){
+ if(typeof target==='string'){const list=academicMembers(s,target,excludedIds);return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:target.startsWith('student:')?list[0].name:list[0].group};}
+ const d=target,list=examAudience(s,d);
+ if(!multiAudience(d))return targetInfo(s,d.target||'group:'+d.group,d.excludedIds??[]);
+ const groups=[...new Set(d.groupTargets??[])].filter(g=>list.some(st=>st.group===g));
+ const extras=list.filter(st=>!groups.includes(st.group));
+ const label=[...groups,...(extras.length===1?[extras[0].name]:extras.length?[extras.length+' individual learners']:[])].join(' + ');
+ return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:label};
+}
 export function createBookHomework(s,d){
  const info=targetInfo(s,d.target,d.excludedIds??[]),title=validateText(d.title),book=validateText(d.book),chapter=optional(d.chapter,160),pages=validateText(d.pages,100),instructions=optional(d.instructions,2000);
  if(!dateOk(d.dueDate))throw Error('Choose a valid due date.');
@@ -31,14 +57,14 @@ export function saveBookReview(s,id,stId,d){
  return r;
 }
 export function publishOnline(s,d){
- const info=targetInfo(s,d.target||'group:'+d.group,d.excludedIds??[]);
+ const info=targetInfo(s,d);
  const dueDate=optional(d.dueDate,10),examDate=optional(d.examDate,10),examTime=optional(d.examTime,5),instructions=optional(d.instructions,2000);
  if(d.type==='homework'&&dueDate&&!dateOk(dueDate))throw Error('Choose a valid due date.');
  if(d.type==='quiz'&&((examDate&&!dateOk(examDate))||(examTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(examTime))||(examDate&&!examTime)||(!examDate&&examTime)))throw Error('Choose both exam date and time, or leave both empty.');
  if(d.questions.length>100)throw Error('Use at most 100 questions.');
- const window=d.type==='quiz'&&d.timed?timedWindow(d):{};
+ const totalMarks=validatedTotalMarks(d.totalMarks),window=d.type==='quiz'&&d.timed?timedWindow(d):{};
  const item=publishAssignment(s,{...d,group:info.group});
- Object.assign(item,info,window,{mode:'online',instructions,dueDate:d.type==='homework'?dueDate:'',examDate:d.type==='quiz'?examDate:'',examTime:d.type==='quiz'?examTime:'',availability:d.type==='quiz'&&examDate?'upcoming':'open'});
+ Object.assign(item,info,window,...(totalMarks===null?[]:[{totalMarks}]),{mode:'online',instructions,dueDate:d.type==='homework'?dueDate:'',examDate:d.type==='quiz'?examDate:'',examTime:d.type==='quiz'?examTime:'',availability:d.type==='quiz'&&examDate?'upcoming':'open'});
  return item;
 }
 export function changeExamAvailability(s,id,value){
@@ -48,7 +74,7 @@ export function changeExamAvailability(s,id,value){
  a.availability=value;
 }
 export function safeAcademic(a,student){
- const meta={id:a.id,title:a.title,type:a.type,mode:a.mode??'online',instructions:a.instructions??'',dueDate:a.dueDate??'',examDate:a.examDate??'',examTime:a.examTime??'',availability:a.availability??'open',createdAt:a.createdAt??''};
+ const meta={id:a.id,title:a.title,type:a.type,mode:a.mode??'online',instructions:a.instructions??'',dueDate:a.dueDate??'',examDate:a.examDate??'',examTime:a.examTime??'',availability:a.availability??'open',createdAt:a.createdAt??'',...(a.totalMarks!=null?{totalMarks:a.totalMarks}:{}),...(a.examEndTime?{examEndDate:a.examEndDate??a.examDate,examEndTime:a.examEndTime}:{})};
  if(a.timed)return {...meta,timed:true,startMs:a.startMs,endMs:a.endMs,durationMinutes:a.durationMinutes,questions:[]};
  if(a.mode==='book'){
   const r=a.reviews?.[student.id]?.released;
@@ -57,7 +83,7 @@ export function safeAcademic(a,student){
  // The Firestore submission rules require questionIds; omit it completely when unavailable.
  if(meta.availability!=='open')return {...meta,questions:[]};
  if(!a.questions.length||a.questions.length>100)return null;
- const questions=a.questions.map(q=>({id:q.id,text:q.text,options:q.options.slice()}));
+ const questions=a.questions.map(safeQuestion);
  return {...meta,questions,questionIds:questions.map(q=>q.id)};
 }
 

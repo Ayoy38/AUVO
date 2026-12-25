@@ -1,13 +1,14 @@
-import {vacationPeriods,vacationPaused} from './auvo-vacation.mjs';
-import {birthdayValue} from './auvo-birthday.mjs';
-import {personalAvatarProjection} from './auvo-student-avatar.mjs';
-import {groupIdentity} from './auvo-group-rewards.mjs';
-import {materialVisible,safeMaterial} from './auvo-library.mjs';
-import {certificateProjection} from './auvo-certificates.mjs';
-import {initialState} from './core.mjs';
-import {assignedTo,safeAcademic} from './auvo-academic.mjs';
-import {mistakeItems,homeworkStreak} from './auvo-learning.mjs';
-import {members} from './auvo-daily.mjs';
+import {gradeAttempt,needsWrittenReview,safeQuestion} from './auvo-written.mjs?v=14';
+import {vacationPeriods,vacationPaused} from './auvo-vacation.mjs?v=14';
+import {birthdayValue} from './auvo-birthday.mjs?v=14';
+import {personalAvatarProjection} from './auvo-student-avatar.mjs?v=14';
+import {groupIdentity} from './auvo-group-rewards.mjs?v=14';
+import {materialVisible,safeMaterial} from './auvo-library.mjs?v=14';
+import {certificateProjection} from './auvo-certificates.mjs?v=14';
+import {initialState} from './core.mjs?v=14';
+import {assignedTo,safeAcademic} from './auvo-academic.mjs?v=14';
+import {mistakeItems,homeworkStreak} from './auvo-learning.mjs?v=14';
+import {members} from './auvo-daily.mjs?v=14';
 export function emptyLiveState(){
  const s=initialState();
  return {...s,students:[],sessions:[],attendance:[],ledger:[],questions:[],assignments:[],attempts:[],materials:[],certificates:[],monthlyPlans:[],groupCatalog:[],weeklyTimetable:[],paymentAllocations:[],teacherTodos:[],groupProfiles:[],questionBank:[],termArchives:[],activeTerm:'Term 1',availability:[],bookChecks:{},notes:''};
@@ -25,21 +26,19 @@ export function projectStudent(s,student){
  return {
   name:student.name,group:student.group,grade:student.grade,active:student.active!==false,
   assignments,materials:[...s.materials.filter(m=>materialVisible(m,student)).map(safeMaterial),...certificateProjection(s,student.id),...(groupCard?[{kind:'groupIdentity',id:'group-identity',...groupCard}]:[]),...(student.avatar?[{kind:'studentAvatar',id:'student-avatar',avatar:personalAvatarProjection(student)}]:[]),...(student.carriedBookChecks?[{kind:'carriedBookChecks',id:'carried-book-checks',checks:Object.fromEntries(Object.entries(student.carriedBookChecks).filter(([id])=>assignments[id]?.mode==='book'&&assignments[id]?.type==='homework'))}]:[]),...(learning?[learning]:[]),...(birthdayValue(student.birthday)&&student.active!==false?[{kind:'personalBirthday',id:'personal-birthday',date:birthdayValue(student.birthday)}]:[]),...(vacationPeriods(s).length?[{kind:'vacationPeriods',id:'vacation-periods',periods:vacationPeriods(s)}]:[])],
-  results:s.attempts.filter(t=>t.studentId===student.id&&t.published&&!t.termArchiveId&&!s.assignments.find(a=>a.id===t.assignmentId)?.termArchiveId).map(t=>({assignmentId:t.assignmentId,title:s.assignments.find(a=>a.id===t.assignmentId)?.title??'Assignment',score:t.score,max:t.max,published:true,...(typeof t.feedback==='string'?{feedback:t.feedback}:{}),...(Number.isFinite(t.submittedAt)?{submittedAt:t.submittedAt}:{})})),
+  results:s.attempts.filter(t=>t.studentId===student.id&&t.published&&!needsWrittenReview(t)&&!t.termArchiveId&&!s.assignments.find(a=>a.id===t.assignmentId)?.termArchiveId).map(t=>({assignmentId:t.assignmentId,title:s.assignments.find(a=>a.id===t.assignmentId)?.title??'Assignment',score:t.score,max:t.max,published:true,...(typeof t.feedback==='string'?{feedback:t.feedback}:{}),...(Number.isFinite(t.submittedAt)?{submittedAt:t.submittedAt}:{})})),
   attendance:s.sessions.filter(sess=>!sess.termArchiveId&&(members(s,sess).some(m=>m.id===student.id)||s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id))).map(sess=>({sessionId:sess.id,title:sess.title,date:sess.date,time:sess.time,duration:sess.duration,status:vacationPaused(s,sess)?'vacation':sess.status==='cancelled'?'cancelled':(s.attendance.find(a=>a.studentId===student.id&&a.sessionId===sess.id)?.status??'scheduled'),meetingUrl:!vacationPaused(s,sess)&&sess.shareLink&&sess.status!=='cancelled'?sess.meetingUrl??'':'',...(sess.shareSummary&&sess.status!=='cancelled'&&sess.lessonSummary?{summary:sess.lessonSummary}:{}),...(sess.status!=='cancelled'&&sess.evaluations?.[student.id]?.shared&&s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id&&a.status==='present')?{evaluation:sess.evaluations[student.id].score}:{})}))
  };
 }
 export function validateSubmission(s,studentId,assignmentId,answers,{includeCancelled=false}={}){
  const st=s.students.find(x=>x.id===studentId&&x.active!==false),a=s.assignments.find(x=>x.id===assignmentId&&(x.published||(includeCancelled&&(x.cancelled||x.termArchiveId))));
  if(!st||!a||!assignedTo(a,st)||a.mode==='book'||a.timed||a.availability==='upcoming')throw Error('Submission not authorized.');
- if(!answers||typeof answers!=='object'||Array.isArray(answers)||Object.keys(answers).length!==a.questions.length||a.questions.some(q=>!Object.hasOwn(answers,q.id)||!Number.isInteger(answers[q.id])||answers[q.id]<0||answers[q.id]>=q.options.length))throw Error('Submission contains invalid answers.');
- const score=a.questions.filter(q=>answers[q.id]===q.answer).length;
- return {id:studentId+'_'+assignmentId,studentId,assignmentId,answers:{...answers},score,max:a.questions.length,published:false};
+ return gradeAttempt(a,studentId,answers);
 }
 export function projectedState(studentId,view,submissions){
  const s=emptyLiveState();
  s.students=[{id:studentId,name:view.name,grade:view.grade,group:view.group,avatar:view.materials.find(m=>m.kind==='studentAvatar')?.avatar??null,birthday:birthdayValue(view.materials.find(m=>m.kind==='personalBirthday')?.date)}];
- s.assignments=Object.values(view.assignments).map(a=>({...a,group:view.group,published:true,questions:a.questions.map(q=>({id:q.id,text:q.text,options:q.options.slice()}))}));
+ s.assignments=Object.values(view.assignments).map(a=>({...a,group:view.group,published:true,questions:a.questions.map(safeQuestion)}));
  s.groupIdentity=view.materials.find(m=>m.kind==='groupIdentity')??null;
  s.bookCompletion=Object.fromEntries(Object.entries(view.materials.find(m=>m.kind==='carriedBookChecks')?.checks??{}).map(([id,v])=>[id,v.completed===true]));
  s.vacationPeriods=view.materials.find(m=>m.kind==='vacationPeriods')?.periods??[];

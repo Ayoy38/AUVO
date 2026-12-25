@@ -1,9 +1,9 @@
-import {onVacation,vacationPaused} from './auvo-vacation.mjs';
-import {uid} from './core.mjs';
-import {cairoDate,members} from './auvo-daily.mjs';
-import {dayOf,addDays} from './auvo-timetable.mjs';
-import {assignedTo} from './auvo-academic.mjs';
-import {selectedAudience} from './auvo-groups.mjs';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=14';
+import {uid} from './core.mjs?v=14';
+import {cairoDate,members} from './auvo-daily.mjs?v=14';
+import {dayOf,addDays} from './auvo-timetable.mjs?v=14';
+import {assignedTo,examAudience} from './auvo-academic.mjs?v=14';
+import {selectedAudience} from './auvo-groups.mjs?v=14';
 const validTime=t=>typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -41,7 +41,7 @@ export function prepAlerts(s,today=cairoDate()){
  return s.sessions.filter(x=>!vacationPaused(s,x)&&x.status!=='cancelled'&&!x.termArchiveId&&x.date>=today&&x.date<=addDays(today,1)&&members(s,x).some(st=>st.active!==false)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(sess=>({sess,...readiness(s,sess)})).filter(x=>!x.exam||!x.homework);
 }
 export function togglePrepSkip(s,id,kind){const x=s.sessions.find(x=>x.id===id&&x.status!=='cancelled');if(!x||!['exam','homework'].includes(kind))throw Error('Lesson not available.');const k=kind==='exam'?'skipExam':'skipHomework';x[k]=!x[k];return x[k];}
-export function assertSessionAudience(s,target,excluded,id){if(!id)return;const x=s.sessions.find(x=>x.id===id&&x.status!=='cancelled'),ids=selectedAudience(s,target,excluded??[]).map(st=>st.id);if(!x||!members(s,x).filter(st=>st.active!==false).every(st=>ids.includes(st.id)))throw Error('Choose all active students of this lesson.');}
+export function assertSessionAudience(s,target,excluded,id){if(!id)return;const x=s.sessions.find(x=>x.id===id&&x.status!=='cancelled'),ids=(typeof target==='object'?examAudience(s,target):selectedAudience(s,target,excluded??[])).map(st=>st.id);if(!x||!members(s,x).filter(st=>st.active!==false).every(st=>ids.includes(st.id)))throw Error('Choose all active students of this lesson.');}
 export function linkAssignmentToSession(s,a,id){
  if(!id)return a;const x=s.sessions.find(x=>x.id===id&&x.status!=='cancelled');if(!x||!covers(s,a,x))throw Error('The assignment must include all active learners of this lesson.');a.sessionId=id;return a;
 }

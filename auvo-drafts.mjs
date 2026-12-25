@@ -1,10 +1,11 @@
+import {validAnswer} from './auvo-written.mjs?v=14';
 // Private browser recovery, scoped to the authenticated learner and assignment.
-// Only answer indices are stored; never questions, keys, names or credentials.
+// Only student responses are stored; never model answers, keys, names or credentials.
 const prefix='auvo-answer-draft-v1:';
 const key=(uid,id)=>prefix+encodeURIComponent(uid)+':'+encodeURIComponent(id);
 export function validAnswers(questions,values){
  const out=Object.create(null);
- for(const q of questions)if(Object.hasOwn(values??{},q.id)&&Number.isInteger(values[q.id])&&values[q.id]>=0&&values[q.id]<q.options.length)out[q.id]=values[q.id];
+ for(const q of questions)if(Object.hasOwn(values??{},q.id)&&validAnswer(q,values[q.id]))out[q.id]=values[q.id];
  return {...out};
 }
 export function readDraft(uid,id,questions,storage=globalThis.localStorage){

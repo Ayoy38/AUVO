@@ -1,17 +1,19 @@
-import {uid} from './core.mjs';
-import {assignedTo} from './auvo-academic.mjs';
-import {cairoDate} from './auvo-daily.mjs';
+import {isWritten,validQuestion,assertRelease,maxMarks} from './auvo-written.mjs?v=14';
+import {uid} from './core.mjs?v=14';
+import {assignedTo} from './auvo-academic.mjs?v=14';
+import {cairoDate} from './auvo-daily.mjs?v=14';
 
 export const quickFeedback=['Excellent work!','Well done!','Review the lesson.','Practice a little more.','Check your answers carefully.','Great improvement!'];
 export const BANK_MAX=150;
 const cleanQ=q=>{
- if(!q?.verified||typeof q.text!=='string'||!q.text.trim()||q.text.length>1000||!Array.isArray(q.options)||q.options.length<2||q.options.length>6||q.options.some(o=>typeof o!=='string'||!o.trim()||o.length>500)||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options.length)throw Error('Review the complete question and answer first.');
- return {text:q.text.trim(),options:q.options.map(o=>o.trim()),answer:q.answer,verified:true};
+ if(isWritten(q)){if(!validQuestion(q))throw Error('Review the written question and model answer first.');return {kind:'written',format:q.format,text:q.text.trim(),modelAnswer:q.modelAnswer.trim(),marks:Number(q.marks),options:[],answer:null,verified:true};}
+ if(!validQuestion(q))throw Error('Review the complete question and answer first.');
+ return {text:q.text.trim(),options:q.options.map(o=>o.trim()),answer:q.answer,verified:true,...(q.marks!=null&&q.marks!==''?{marks:maxMarks(q)}:{})};
 };
 export function saveQuestions(s,questions,topic=''){
  if(!questions?.length)throw Error('Select reviewed questions first.');
  const clean=questions.map(cleanQ), bank=s.questionBank??[];
- const signature=q=>JSON.stringify([q.text,q.options,q.answer]);
+ const signature=q=>JSON.stringify([q.text,q.options,q.answer,q.kind,q.format,q.modelAnswer,q.marks]);
  const known=new Set(bank.map(signature)), additions=[];
  for(const q of clean)if(!known.has(signature(q))){known.add(signature(q));additions.push({...q,id:uid(),topic:String(topic).trim().slice(0,100)});}
  if(bank.length+additions.length>BANK_MAX)throw Error('Question Bank is full. Remove unused entries first.');
@@ -32,7 +34,7 @@ export function mistakeItems(s,studentId){
   // Do not distribute answer keys while an exam can still be taken.
   if(a.type==='quiz'&&((a.timed&&Date.now()<a.endMs)||(!a.timed&&(a.availability??'open')!=='closed')))continue;
   for(const q of a.questions){
-   if(!q.verified||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options?.length||t.answers[q.id]===q.answer)continue;
+   if(isWritten(q)||!q.verified||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options?.length||t.answers[q.id]===q.answer)continue;
    // Don't invent mistakes for an old incomplete result. An explicit unanswered timed question is distinguishable only when saved answers exist.
    if(!Object.hasOwn(t.answers,q.id)||!Number.isInteger(t.answers[q.id])||t.answers[q.id]<0||t.answers[q.id]>=q.options.length)continue;
    out.push({id:t.id+'_'+q.id,title:a.title,text:q.text,options:[...q.options],answer:q.answer,chosen:t.answers[q.id]});
@@ -69,7 +71,7 @@ export function homeworkStreak(s,st,today=cairoDate()){
 export function setAttemptFeedback(s,id,feedback,release=false){
  const t=s.attempts.find(x=>x.id===id);if(!t)throw Error('Result unavailable.');
  const value=String(feedback??'').trim().slice(0,1000);t.feedbackDraft=value;
- if(release){t.feedback=value;t.published=true;}
+ if(release){assertRelease(t);t.feedback=value;t.published=true;}
  return t;
 }
 

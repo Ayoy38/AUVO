@@ -1,4 +1,4 @@
-import {validateText} from './core.mjs';
+import {validateText} from './core.mjs?v=14';
 // Existing names are canonical identifiers, so previously assigned work remains valid.
 export function groupNames(state){
  return [...new Set([...(state.groupCatalog??[]),...state.students.map(s=>s.group)].filter(g=>typeof g==='string'&&g.trim()))].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}));

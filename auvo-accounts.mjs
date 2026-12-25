@@ -1,6 +1,6 @@
-import {cairoDate,members} from './auvo-daily.mjs';
-import {assignedTo} from './auvo-academic.mjs';
-import {defaultStudentAvatar} from './auvo-student-avatar.mjs';
+import {cairoDate,members} from './auvo-daily.mjs?v=14';
+import {assignedTo} from './auvo-academic.mjs?v=14';
+import {defaultStudentAvatar} from './auvo-student-avatar.mjs?v=14';
 export function archivedStudent(s,id,archive=true,today=cairoDate()){
  const st=s.students.find(x=>x.id===id);if(!st||st.replacedBy)throw Error('This retired login cannot be restored.');
  st.active=!archive;if(archive){st.archivedAt=new Date().toISOString();

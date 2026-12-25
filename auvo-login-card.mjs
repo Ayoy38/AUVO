@@ -1,5 +1,4 @@
 // Card is generated privately on the teacher's device. QR contains URL only.
-import qrcode from './qrcode.mjs';
 const W=1440,H=960;
 const image=src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src});
 function rounded(c,x,y,w,h,r,fill,stroke,width=2){c.beginPath();c.roundRect(x,y,w,h,r);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
@@ -9,7 +8,7 @@ function cover(c,im,x,y,w,h){let r=Math.max(w/im.naturalWidth,h/im.naturalHeight
 export function studentPageUrl(base=location.href){const url=new URL('student-live.html',base);url.search='';url.hash='';return url.href}
 export async function makeLoginCard({name,code,secret,qrUrl=studentPageUrl()}){
  if(!name||!code||!secret)throw Error('Missing login card information.');
- const [bg,logo,mascot]=await Promise.all([image('student-login-landscape.webp'),image('auvo-logo.png'),image('auvo-mascot.png')]);
+ const [{default:qrcode},bg,logo,mascot]=await Promise.all([import('./qrcode.mjs'),image('student-login-landscape.webp'),image('auvo-logo.png'),image('auvo-mascot.png')]);
  if(document.fonts){await Promise.allSettled([document.fonts.load('700 64px Caveat'),document.fonts.load('400 38px "Patrick Hand"')])}
  let canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;let c=canvas.getContext('2d');
  cover(c,bg,0,0,W,H);c.fillStyle='#25123d55';c.fillRect(0,0,W,H);

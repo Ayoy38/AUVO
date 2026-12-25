@@ -1,11 +1,13 @@
-import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs';
+import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=14';
+import {validateAnswers} from './auvo-written.mjs?v=14';
+import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=14';
 // Loaded only from the real AUVO login, not the existing demo.
 // All credentials stay in Firebase Auth; no password written to Firestore or localStorage.
-import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs';
-import {assignedTo} from './auvo-academic.mjs';
-import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs';
+import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=14';
+import {assignedTo} from './auvo-academic.mjs?v=14';
+import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=14';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
-import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs';
+import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=14';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
 const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')
@@ -67,8 +69,8 @@ export async function loadTeacher({collectResults=true}={}){
  return s;
 }
 export async function loadBookChecks(s){
- teacher();const students=s.students.filter(st=>st.active!==false&&s.assignments.some(a=>a.published&&a.mode==='book'&&a.type==='homework'&&!a.cancelled&&assignedTo(a,st)));
- try{const rows=await Promise.all(students.map(async st=>({id:st.id,entries:await getDocsFromServer(bookColl(st.id))})));s.bookChecks={};for(const {id,entries} of rows){s.bookChecks[id]={...(s.students.find(st=>st.id===id)?.carriedBookChecks??{})};for(const d of entries.docs){const a=s.assignments.find(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework'&&a.published&&assignedTo(a,s.students.find(st=>st.id===id)));if(a)s.bookChecks[id][d.id]={completed:d.data().completed===true,updatedAt:d.data().updatedAt?.toMillis()??0};}}s.bookChecksUnavailable=false;}catch(e){s.bookChecksUnavailable=true;/* older rules must not block ordinary AUVO */}await loadPaperSubmissions(s);return s.bookChecks;
+ teacher();const paperTask=loadPaperSubmissions(s);const students=s.students.filter(st=>st.active!==false&&s.assignments.some(a=>a.published&&a.mode==='book'&&a.type==='homework'&&!a.cancelled&&assignedTo(a,st)));
+ try{const rows=await Promise.all(students.map(async st=>({id:st.id,entries:await getDocsFromServer(bookColl(st.id))})));s.bookChecks={};for(const {id,entries} of rows){s.bookChecks[id]={...(s.students.find(st=>st.id===id)?.carriedBookChecks??{})};for(const d of entries.docs){const a=s.assignments.find(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework'&&a.published&&assignedTo(a,s.students.find(st=>st.id===id)));if(a)s.bookChecks[id][d.id]={completed:d.data().completed===true,updatedAt:d.data().updatedAt?.toMillis()??0};}}s.bookChecksUnavailable=false;}catch(e){s.bookChecksUnavailable=true;/* older rules must not block ordinary AUVO */}await paperTask;return s.bookChecks;
 }
 export async function loadPaperSubmissions(s){
  teacher();const students=s.students.filter(st=>!st.replacedBy&&s.assignments.some(a=>a.published&&a.mode==='book'&&a.type==='homework'&&!a.cancelled&&assignedTo(a,st)));
@@ -108,10 +110,10 @@ export async function setBookCompletion(id,completed){
  return completed;
 }
 function withTerm(s,r){const term=s.assignments.find(x=>x.id===r.assignmentId)?.termArchiveId;return term?{...r,termArchiveId:term}:r;}
-async function collectTeacherResults(s){
+async function collectTeacherResults(s,{activeOnly=false}={}){
  teacher();
  const known=new Set(s.attempts.map(t=>t.studentId+':'+t.assignmentId));
- const need=(st,timed)=>s.assignments.some(a=>a.mode!=='book'&&Boolean(a.timed)===timed&&assignedTo(a,st)&&!known.has(st.id+':'+a.id));
+ const need=(st,timed)=>s.assignments.some(a=>(!activeOnly||a.published&&!a.cancelled&&!a.termArchiveId)&&a.mode!=='book'&&Boolean(a.timed)===timed&&assignedTo(a,st)&&!known.has(st.id+':'+a.id));
  const ordinary=s.students.filter(st=>st.active!==false&&need(st,false));
  const timed=s.students.filter(st=>need(st,true));
  // Start independent network reads together, not one after another.
@@ -132,6 +134,14 @@ async function collectTeacherResults(s){
   }
  }
 }
+// Read student activity and submissions without loading or changing the workspace revision.
+// The caller merges only new, validated attempts and transient metadata.
+export async function loadAcademicUpdates(snapshot,{includeResults=true,includeBooks=true}={}){
+ teacher();const s=plain(snapshot);
+ const jobs=await Promise.allSettled([includeResults?collectTeacherResults(s,{activeOnly:true}):Promise.resolve(),includeBooks?loadBookChecks(s):Promise.resolve()]);
+ return {attempts:includeResults&&jobs[0].status==='fulfilled'?s.attempts:[],resultsReady:includeResults&&jobs[0].status==='fulfilled',bookChecks:includeBooks&&jobs[1].status==='fulfilled'?s.bookChecks:undefined,bookChecksUnavailable:s.bookChecksUnavailable,paperSubmissions:includeBooks&&jobs[1].status==='fulfilled'?s.paperSubmissions:undefined,paperUnavailable:s.paperUnavailable,booksReady:includeBooks&&jobs[1].status==='fulfilled'};
+}
+
 // Read old account records only after its student view has been disabled, so no new submission can race recovery.
 export async function recoverAccountHistory(s,uid){
  teacher();const st=s.students.find(x=>x.id===uid&&!x.replacedBy);if(!st||st.active!==false)throw Error('Disable the old account before recovery.');
@@ -215,11 +225,18 @@ export async function loadStudent(preloadedView=null){
  const [view,submissions]=await Promise.all([preloadedView?Promise.resolve(preloadedView):getDocFromServer(viewDoc(uid)).then(s=>s.exists()?s.data():null),getDocs(subColl(uid))]);
  if(!view||!view.active)throw Error('Account inactive.');
  const s=projectedState(uid,view,submissions.docs.map(d=>({id:d.id,submittedAt:d.data().submittedAt?.toMillis()??null})));
- if(s.assignments.some(a=>a.mode==='book'&&a.type==='homework')){try{const docs=await getDocsFromServer(bookColl(uid));s.bookCompletion={...s.bookCompletion,...Object.fromEntries(docs.docs.filter(d=>s.assignments.some(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework')).map(d=>[d.id,d.data().completed===true]))};}catch{ s.bookCompletion=s.bookCompletion??{};s.bookChecksUnavailable=true; }}
- if(s.assignments.some(a=>a.mode==='book'&&a.type==='homework')){try{const rows=await getDocsFromServer(paperColl(uid));s.paperSubmissions=Object.fromEntries(rows.docs.filter(d=>s.assignments.some(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework')).map(d=>[d.id,paperMeta(d.data(),uid)]));}catch{s.paperUnavailable=true;}}
- if(s.assignments.some(a=>a.timed)){
-  const [now,drafts]=await Promise.all([verifiedClock(),getDocsFromServer(timedColl(uid))]);
-  s.timedServerNow=now;s.timedDraftIds=[];
+ const hasBook=s.assignments.some(a=>a.mode==='book'&&a.type==='homework');
+ const checksTask=hasBook?getDocsFromServer(bookColl(uid)).then(d=>({docs:d.docs})).catch(()=>null):Promise.resolve(null);
+ const papersTask=hasBook?getDocsFromServer(paperColl(uid)).then(d=>({docs:d.docs})).catch(()=>null):Promise.resolve(null);
+ const timedTask=s.assignments.some(a=>a.timed&&!a.submitted)?Promise.all([verifiedClock(),getDocsFromServer(timedColl(uid))]):Promise.resolve(null);
+ const [checks,papers,timed]=await Promise.all([checksTask,papersTask,timedTask]);
+ if(hasBook){
+  if(checks)s.bookCompletion={...s.bookCompletion,...Object.fromEntries(checks.docs.filter(d=>s.assignments.some(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework')).map(d=>[d.id,d.data().completed===true]))};
+  else{s.bookCompletion=s.bookCompletion??{};s.bookChecksUnavailable=true;}
+  if(papers)s.paperSubmissions=Object.fromEntries(papers.docs.filter(d=>s.assignments.some(a=>a.id===d.id&&a.mode==='book'&&a.type==='homework')).map(d=>[d.id,paperMeta(d.data(),uid)]));else s.paperUnavailable=true;
+ }
+ if(timed){
+  const [now,drafts]=timed;s.timedServerNow=now;s.timedDraftIds=[];
   for(const d of drafts.docs){const a=s.assignments.find(a=>a.id===d.id&&a.timed);if(!a)continue;
    if(d.data().final||now>=a.endMs){const submittedAt=d.data().final?d.data().updatedAt?.toMillis()??null:a.endMs;let prior=s.attempts.find(t=>t.assignmentId===a.id);if(!prior)s.attempts.push({id:a.id,assignmentId:a.id,studentId:uid,published:false,submittedAt});else if(!Number.isFinite(prior.submittedAt))prior.submittedAt=submittedAt;}
    else s.timedDraftIds.push(a.id);
@@ -245,7 +262,7 @@ export async function submitStudent(assignmentId,answers){
  const uid=student();
  const view=await getDocFromServer(viewDoc(uid));if(!view.exists()||!view.data().active)throw Error('Account inactive.');
  const a=view.data().assignments[assignmentId];if(!a||a.submitted||a.timed||a.mode==='book'||(a.availability??'open')!=='open'||!a.questionIds?.length)throw Error('This assignment is not open.');
- if(Object.keys(answers).length!==a.questions.length||a.questions.some(q=>!Object.hasOwn(answers,q.id)||!Number.isInteger(answers[q.id])||answers[q.id]<0||answers[q.id]>=q.options.length))throw Error('Answer each question.');
+ validateAnswers(a.questions,answers);
  const ref=doc(db,'auvoStudentViews',uid,'submissions',assignmentId);
  await runTransaction(db,async tx=>{const prior=await tx.get(ref);if(!prior.exists())tx.set(ref,{answers:{...answers},submittedAt:serverTimestamp()});});
  return loadStudent();
@@ -349,4 +366,29 @@ export async function downloadLibraryFile(id){
  if(!snap.exists())throw Error('The file is unavailable.');
  const meta=snap.data(),chunks=await getDocsFromServer(collection(ref,'chunks'));
  return {fileName:meta.fileName,blob:await assembleFile(meta,chunks.docs.map(d=>({index:d.data().index,bytes:d.data().bytes.toUint8Array()})))};
+}
+
+// Academic drafts are private teacher documents, isolated from issued exams and grades.
+export async function loadExamDrafts(){
+ teacher();
+ const snapshots=await getDocsFromServer(collection(db,'auvoExamDrafts'));
+ return snapshots.docs.map(s=>decodeExamDraft(s.id,s.data())).filter(Boolean);
+}
+export async function saveExamDraft(record){
+ teacher();
+ if(!validExamDraftId(record?.id))throw Error('Invalid private draft ID.');
+ const data=encodeExamDraft(record), candidate=decodeExamDraft(record.id,data);
+ const ref=doc(db,'auvoExamDrafts',record.id);
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(ref),previous=snap.exists()?decodeExamDraft(record.id,snap.data()):null;
+  const winner=chooseExamDraft(candidate,previous);
+  // Only a new winning revision changes storage; retries are idempotent.
+  if(previous&&JSON.stringify(winner)===JSON.stringify(previous))return previous;
+  tx.set(ref,{...encodeExamDraft(winner),updatedAt:serverTimestamp()});
+  return winner;
+ });
+}
+export async function deleteExamDraft(id,modifiedAt=Date.now()){
+ teacher();
+ return saveExamDraft({id,modifiedAt,deleted:true});
 }
