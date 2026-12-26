@@ -330,3 +330,11 @@ body[data-appearance=original] .history-complete .history-label{color:#b2f8c9}bo
 .review-yours{background:rgba(155,113,212,.12);border:1px solid rgba(155,113,212,.38)}
 .review-answer strong,.review-yours strong{display:block;margin-bottom:4px}
 .review-exam .question h3{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Update 27: blur behind every card makes phones and iPads stutter while scrolling.
+   On touch screens use a more solid card instead; dialogs and the bottom bar keep their glass. */
+@media (pointer:coarse){
+ body :is(.card,.glass,.side,.top,.login),body[data-appearance=light] :is(.card,.glass,.side,.top,.login){backdrop-filter:none;-webkit-backdrop-filter:none}
+ body :is(.card,.top,.login){background-color:rgba(61,32,89,.62)}
+ body[data-appearance=light] :is(.card,.top,.login){background-color:rgba(255,249,240,.78)}
+}
