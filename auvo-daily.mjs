@@ -1,6 +1,6 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=22';
-import {uid,validateText} from './core.mjs?v=22';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=24';
+import {uid,validateText} from './core.mjs?v=24';
 export function cairoDate(t=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(t)}
 function validDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error('Choose a date.');let d=new Date(s+'T12:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==s)throw Error('Choose a valid date.');return s}
 function plusDays(s,n){let d=new Date(validDate(s)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}

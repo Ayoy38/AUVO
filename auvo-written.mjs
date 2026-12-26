@@ -1,5 +1,5 @@
 // Written questions use a conservative local similarity suggestion, not autonomous grading.
-export const writtenTypes=['Complete','Compare','What Happens If','Give Reason'];
+export const writtenTypes=['Complete','Compare','What Happens If','Give Reason','Written Answer'];
 export const isWritten=q=>q?.kind==='written';
 export const maxMarks=q=>q.marks==null||q.marks===''?1:Number(q.marks);
 export function validatedTotalMarks(v){

@@ -1,5 +1,5 @@
 // Original, unmodified artwork. Coordinates are calibrated on a 650 x 433 reference for each design.
-import {uid,validateText} from './core.mjs?v=22';
+import {uid,validateText} from './core.mjs?v=24';
 const layout={
  ninja:{title:'Ninja Master',name:[325,241,386,41,'#522411'],reason:[325,306,380,17,'#ffe7ae'],date:[183,324,142,14,'#ffe7ae']},
  ai:{title:'AI Future',name:[325,219,338,39,'#2d2159'],reason:[325,282,370,17,'#301c58'],date:[196,320,125,14,'#412765']},

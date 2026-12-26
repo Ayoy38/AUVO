@@ -4,15 +4,16 @@ const uid=()=>globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slic
 const types=[
  ['tf',/^(?:true\s*(?:or|and|\/)\s*false|true\s*false|t\s*\/\s*f|t\s*\/\s*f questions|mark (?:each|the) statements? (?:as )?true or false|write (?:true|t) (?:or|and) (?:false|f))(?:\s+(?:questions?|statements?))?\s*(?:[.:–—-]\s*)?$/i],
  ['mcq',/^(?:(?:multiple[- ]choice|mcqs?)(?:\s+questions?)?|choose (?:the )?(?:correct|right|best) (?:answer|choice|option)(?:s)?|select (?:the )?(?:correct|right|best) (?:answer|choice|option)(?:s)?)\s*(?:[.:–—-]\s*)?$/i],
- ['Give Reason',/^(?:give (?:a )?reasons?|give reasons? for (?:the )?following|explain why)(?:\s+questions?)?\s*(?:[.:–—-]\s*)?$/i],
- ['Complete',/^(?:complete|complete (?:the )?(?:following|sentences?|statements?|blanks?)|fill (?:in )?(?:the )?blanks?)(?:\s+questions?)?\s*(?:[.:–—-]\s*)?$/i],
- ['Compare',/^(?:compare|compare (?:the )?following|comparison)(?:\s+questions?)?\s*(?:[.:–—-]\s*)?$/i],
- ['What Happens If',/^(?:what happens? if|what would happen if)(?:\s+questions?)?\s*(?:[.:–—-]\s*)?$/i]
+ ['Give Reason',/^(?:give (?:a )?reasons?(?: for (?:the )?following(?: statements?| sentences?| questions?)?)?|explain why)(?:\s+questions?)?\s*(?:[.:–—-]\s*)?$/i],
+ ['Complete',/^(?:complete(?: (?:the )?(?:following(?: sentences?| statements?| blanks?| questions?)?|sentences?|statements?|blanks?))?|fill (?:in )?(?:the )?blanks?)(?:\s+questions?)?\s*(?:[.:–—-]\s*)?$/i],
+ ['Compare',/^(?:compare(?: (?:between|(?:the )?following(?: pairs?| items?| things?| cases?)?))?|comparison)(?:\s+questions?)?\s*(?:[.:–—-]\s*)?$/i],
+ ['What Happens If',/^(?:what happens?(?: if| when)?|what would happen(?: if| when)?)(?:\s+(?:questions?|in (?:the )?following(?: situations?| cases?)?))?\s*(?:[.:–—-]\s*)?$/i],
+ ['Written Answer',/^(?:(?:written|essay|open[- ]ended|short[- ]answer|long[- ]answer|free[- ]response|descriptive|subjective)(?: questions?| answers?| section)?|answer (?:the )?following(?: questions?)?|scientific terms?|write (?:the )?scientific terms?|explain|define|mention|describe|list)(?:\s*[:.\-–—])?$/i]
 ];
 const tidy=x=>x.trim().replace(/^\s*#{1,6}\s+/,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/__([^_]+)__/g,'$1').replace(/^[-•]\s+(?=(?:[A-Fa-f][.)]|\([A-Fa-f]\)|(?:correct |model )?answer\b))/i,'').trim();
 const normalized=x=>x.trim().replace(/[.?!)]+$/,'').toLowerCase().replace(/\s+/g,' ').trim();
 const isWritten=t=>!['tf','mcq',null,undefined].includes(t);
-function classifyHeader(s){let h=s.replace(/^\s*(?:section|part)\s+(?:[A-Z]|\d+|one|two|three|four|five)\s*[:.\-–—]\s*/i,'').replace(/^\s*\[|\]\s*$/g,'').replace(/\s*\(\s*\d+\s*(?:marks?|points?)\s*\)\s*[:.]?$/i,'').trim();for(const [t,re] of types)if(re.test(h))return t;return null;}
+export function classifyHeader(s){let h=s.replace(/^\s*(?:section|part)\s+(?:[A-Z]|[IVX]+|\d+|one|two|three|four|five)\s*[:.\-–—]\s*/i,'').replace(/^\s*\[|\]\s*$/g,'').replace(/\s*[\[(]\s*\d+(?:\s*[x×]\s*\d+)?\s*(?:marks?|points?)\s*[\])]\s*[:.]?$/i,'').replace(/\s*[_-]+\s*/g,' ').trim();for(const [t,re] of types)if(re.test(h))return t;return null;}
 function tagged(s){
  const m=s.match(/^\s*\[([^\]]+)\]\s*[:–—-]?\s*(.*)$/);
  if(m){const type=classifyHeader(m[1]);if(type)return {type,text:m[2]};}
@@ -21,7 +22,7 @@ function tagged(s){
  return null;
 }
 function labelOf(s){return s.match(/^(?:\(?([A-Fa-f])\)?\s*[.)\]:–—-]\s*|\(([A-Fa-f])\)\s+)(.*)$/);}
-const ansRe=/^(?:correct\s+answer|model\s+answer|suggested\s+answer|answers?|solution)\s*(?:[:.\-–—=]\s*|\s+)(.*)$/i;
+const ansRe=/^(?:correct\s+answer|model\s+answer|suggested\s+answer|expected\s+answer|sample\s+answer|answers?|solution)\s*(?:[:.\-–—=]\s*|\s+)(.*)$/i;
 const shortAns=s=>s.match(/^(?:ans\.?|key)\s*[:.\-–—=]\s*(.*)$/i);
 const inlineAnswer=/\s+(?:correct\s+answer|model\s+answer|suggested\s+answer|answer|ans\.?)\s*[:=]\s*(.+)$/i;
 function questionLine(s){
@@ -31,11 +32,12 @@ function questionLine(s){
  if(n)return {n:n[1],text:n[2].trim()};
  return null;
 }
-function inferWritten(s){
- if(/^give (?:a )?reasons?\b|^explain why\b/i.test(s))return 'Give Reason';
+export function inferWritten(s){
+ if(/^give (?:a )?reasons?\b|^explain why\b|^why\b/i.test(s))return 'Give Reason';
  if(/^compare\b/i.test(s))return 'Compare';
- if(/^what (?:would happen|happens?) if\b/i.test(s))return 'What Happens If';
+ if(/^what (?:would happen|happens?) (?:if|when)\b/i.test(s))return 'What Happens If';
  if(/^complete\b|^fill (?:in )?the blanks?\b|_{3,}/i.test(s))return 'Complete';
+ if(/^(?:explain|define|describe|mention|list|write (?:the )?scientific term|how\b|what (?:is|are)\b)/i.test(s))return 'Written Answer';
  return null;
 }
 function smartAnswer(raw,opts,labels,isTF){
@@ -70,7 +72,11 @@ export function parseMixedQuestions(raw){
    return;
   }
   let type=q.type;
-  if(!type){const inferred=inferWritten(text);if(q.options.length)type='mcq';else if(['true','false'].includes(normalized(answer)))type='tf';else if(inferred)type=inferred;}
+  if(!type){const inferred=inferWritten(text);if(q.options.length)type='mcq';else if(['true','false'].includes(normalized(answer)))type='tf';else if(inferred)type=inferred;else if(answer&&!/^[a-f](?:[.)]|$)/i.test(answer))type='Written Answer';}
+  if(type==='Written Answer')type=inferWritten(text)??type;
+  // An inherited section can be stale when ChatGPT switches format mid-list.
+  // Never turn a question with actual choices into written, or change an explicit MCQ/TF tag.
+  if(type==='mcq'&&!q.explicit&&!q.options.length&&inferWritten(text)&&!['true','false'].includes(normalized(answer)))type=inferWritten(text);
   const warnings=[...q.warnings];
   if(unresolved.length){warnings.unshift(...unresolved);unresolved=[];}
   let out={id:uid(),text,options:[],answer:null,verified:false,...(q.marks!=null?{marks:q.marks}:{})};
@@ -106,7 +112,7 @@ export function parseMixedQuestions(raw){
   cur.answerMode=false;
  };
  for(const rawLine of raw.replace(/\r\n?/g,'\n').split('\n')){
-  let line=tidy(rawLine);if(!line||/^[-*_]{3,}$/.test(line))continue;
+  let line=tidy(rawLine).replace(/^([٠-٩]+)(?=[.)\]:\-–—])/,m=>m.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))).replace(/^[-•]\s+(?=(?:\d+[.)]|\[|(?:give|compare|complete|what|why|explain|define|describe)\b))/i,'');if(!line||/^[-*_]{3,}$/.test(line))continue;
   // Remove simple markdown around a structural label, not formatting within content.
   line=line.replace(/^\*\*([^*]+)\*\*\s*:?\s*/, '$1 ');
   const mark=line.match(/^(?:marks?|points?)\s*[:=]\s*(\d+)\s*$/i);if(mark&&cur){const n=Number(mark[1]);if(n>=1&&n<=10)cur.marks=n;else cur.warnings.push('Marks must be 1–10.');continue;}
@@ -114,7 +120,7 @@ export function parseMixedQuestions(raw){
   const head=classifyHeader(content);
   if(head){flush();if(pendingHeader)unresolved.push('Section without questions: '+pendingHeader);section=head;pendingHeader=content;continue;}
   const tag=tagged(content);
-  if(tag&&tag.text){flush();cur=start(tag.text,tag.type);pendingHeader='';}
+  if(tag&&tag.text){flush();cur=start(tag.text,tag.type);cur.explicit=true;pendingHeader='';}
   else if(qline){flush();cur=start(content,section);pendingHeader='';}
   else{
    const ans=line.match(ansRe)||shortAns(line);

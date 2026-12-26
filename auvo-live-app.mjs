@@ -1,39 +1,41 @@
-import {isPreviewStudent,isPreviewStudentId,isRealStudentId,realStudents,setPreviewAccount} from './auvo-preview-account.mjs?v=22';
-import {historyStatus,startDateValue,setStudentStartDate,confirmHistorySetup} from './auvo-history-setup.mjs?v=22';
-import {simpleFinance,paymentFrequency,setPaymentFrequency,calendarDays,markCalendarDates,markCalendarStatuses,attendanceCycle,paymentBlocks,recordBlockPayment} from './auvo-payments-simple.mjs?v=22';
-import {parseMixedQuestions} from './auvo-mixed-import.mjs?v=22';
-import {readExamDrafts,writeExamDrafts,mergeExamDrafts,newExamDraftId} from './auvo-exam-drafts.mjs?v=22';
-import {examAudience,examAudienceOptions} from './auvo-academic.mjs?v=22';
-import {validQuestion} from './auvo-written.mjs?v=22';
-import {writtenTypes,isWritten,maxMarks,answerLimit,needsWrittenReview,assertRelease,reviewWritten} from './auvo-written.mjs?v=22';
-import {termPreview,archiveTerm,undoTermArchive,termArchiveRecord} from './auvo-terms.mjs?v=22';
-import {onVacation,vacationPeriods,vacationPaused,startVacation,endVacation} from './auvo-vacation.mjs?v=22';
-import {preparePaper,paperStatus} from './auvo-paper-submissions.mjs?v=22';
-import {saveQuestions,importBank,quickFeedback,setAttemptFeedback,onlineDeliveryStatus,homeworkStreak} from './auvo-learning.mjs?v=22';
-import {archivedStudent,canReissue,reissueStudentAccount,visibleStudents,removeStudentAccount,restoreRemovedAccount} from './auvo-accounts.mjs?v=22';
-import {addAvailability,removeAvailability,availabilityForDate,checkAvailableBooking,sessionTarget,readiness,prepAlerts,togglePrepSkip,assertSessionAudience,linkAssignmentToSession,saveSessionEvaluations,bookReviewAlerts,lessonChecklist,checklistAlerts,setChecklistSkip} from './auvo-planner.mjs?v=22';
-import {birthdayKey,birthdayValue,upcomingBirthdays,setBirthday} from './auvo-birthday.mjs?v=22';
-import {studentAvatars,studentAvatarChoice,studentAvatarSrc,setStudentAvatar} from './auvo-student-avatar.mjs?v=22';
-import {avatarOptions,groupRewardOptions,groupAvatarSrc,prepareGroupAvatar,setGroupIdentity,awardGroupReward,revokeGroupReward,groupIdentity} from './auvo-group-rewards.mjs?v=22';
-import {studentFile,teacherTodo,addTodo,toggleTodo,settleSessionPayment,unassignSessionPayment,reverseReceipt,billingProgress,startingRecordDefaults,savePaymentStart,paymentCycle} from './auvo-student-file.mjs?v=22';
-import {weekDays,addDays,dayOf,slotLabel,createWeeklySlot,syncWeekly,stopWeekly,markRemainingPresent,saveLessonSummary,previousLessonPlan} from './auvo-timetable.mjs?v=22';
-import {groupNames,ensureGroup,removeGroup,groupMembers,audienceOptions,selectedAudience,broadcastPlan} from './auvo-groups.mjs?v=22';
-import {freshAI,makeQuestionPrompt,parseAIResponse,importChatGPTResponse,extractEducationalText} from './auvo-question-studio.mjs?v=22';
-import {initialState,uid,money,addStudent,addSession,recordAttendance,payment,balance,parseQuestions,publishAssignment,studentAssignments,submit} from './core.mjs?v=22';
-import {prepareFile,makeFileMaterial,makeLinkMaterial,materialDetails,categories,LIBRARY_MAX} from './auvo-library.mjs?v=22';
+import {prepareProfilePhoto} from './auvo-profile-photo.mjs?v=24';
+import {validProfilePhoto} from './auvo-private-profile.mjs?v=24';
+import {isPreviewStudent,isPreviewStudentId,isRealStudentId,realStudents,setPreviewAccount} from './auvo-preview-account.mjs?v=24';
+import {historyStatus,startDateValue,setStudentStartDate,confirmHistorySetup} from './auvo-history-setup.mjs?v=24';
+import {simpleFinance,paymentFrequency,setPaymentFrequency,calendarDays,markCalendarDates,markCalendarStatuses,attendanceCycle,paymentBlocks,recordBlockPayment} from './auvo-payments-simple.mjs?v=24';
+import {parseMixedQuestions} from './auvo-mixed-import.mjs?v=24';
+import {readExamDrafts,writeExamDrafts,mergeExamDrafts,newExamDraftId} from './auvo-exam-drafts.mjs?v=24';
+import {examAudience,examAudienceOptions} from './auvo-academic.mjs?v=24';
+import {validQuestion} from './auvo-written.mjs?v=24';
+import {writtenTypes,isWritten,maxMarks,answerLimit,needsWrittenReview,assertRelease,reviewWritten} from './auvo-written.mjs?v=24';
+import {termPreview,archiveTerm,undoTermArchive,termArchiveRecord} from './auvo-terms.mjs?v=24';
+import {onVacation,vacationPeriods,vacationPaused,startVacation,endVacation} from './auvo-vacation.mjs?v=24';
+import {preparePaper,paperStatus} from './auvo-paper-submissions.mjs?v=24';
+import {saveQuestions,importBank,quickFeedback,setAttemptFeedback,onlineDeliveryStatus,homeworkStreak} from './auvo-learning.mjs?v=24';
+import {archivedStudent,canReissue,reissueStudentAccount,visibleStudents,removeStudentAccount,restoreRemovedAccount} from './auvo-accounts.mjs?v=24';
+import {addAvailability,removeAvailability,availabilityForDate,checkAvailableBooking,sessionTarget,readiness,prepAlerts,togglePrepSkip,assertSessionAudience,linkAssignmentToSession,saveSessionEvaluations,bookReviewAlerts,lessonChecklist,checklistAlerts,setChecklistSkip} from './auvo-planner.mjs?v=24';
+import {birthdayKey,birthdayValue,upcomingBirthdays,setBirthday} from './auvo-birthday.mjs?v=24';
+import {studentAvatars,studentAvatarChoice,studentAvatarSrc,setStudentAvatar} from './auvo-student-avatar.mjs?v=24';
+import {avatarOptions,groupRewardOptions,groupAvatarSrc,prepareGroupAvatar,setGroupIdentity,awardGroupReward,revokeGroupReward,groupIdentity} from './auvo-group-rewards.mjs?v=24';
+import {studentFile,teacherTodo,addTodo,toggleTodo,settleSessionPayment,unassignSessionPayment,reverseReceipt,billingProgress,startingRecordDefaults,savePaymentStart,paymentCycle} from './auvo-student-file.mjs?v=24';
+import {weekDays,addDays,dayOf,slotLabel,createWeeklySlot,syncWeekly,stopWeekly,markRemainingPresent,saveLessonSummary,previousLessonPlan} from './auvo-timetable.mjs?v=24';
+import {groupNames,ensureGroup,removeGroup,groupMembers,audienceOptions,selectedAudience,broadcastPlan} from './auvo-groups.mjs?v=24';
+import {freshAI,makeQuestionPrompt,parseAIResponse,importChatGPTResponse,extractEducationalText} from './auvo-question-studio.mjs?v=24';
+import {initialState,uid,money,addStudent,addSession,recordAttendance,payment,balance,parseQuestions,publishAssignment,studentAssignments,submit} from './core.mjs?v=24';
+import {prepareFile,makeFileMaterial,makeLinkMaterial,materialDetails,categories,LIBRARY_MAX} from './auvo-library.mjs?v=24';
 import {savePlan,planFor,settlementPreview,applySettlement,addDiscount,reverseDiscount,setSessionFree} from './auvo-finance-plan.mjs';
-import {studentNotices,accountAlerts,activeStudentExam,incomingMessageNotices} from './auvo-notifications.mjs?v=22';
-import {academicReport,parentReport,reportCanvases,reportPdf} from './auvo-reports.mjs?v=22';
-import {learningRecord,gradeBackup,gradeBackupCsv,monthlyAchievement,achievementCanvas} from './auvo-learning-record.mjs?v=22';
-import {certificateTemplates,certificateDraft,issueCertificate,revokeCertificate,certificateImage,renderCertificate,certificateFileName} from './auvo-certificates.mjs?v=22';
-import {timedStatus,timedWindow,changeTimedWindow} from './auvo-timed.mjs?v=22';
-import {readDraft,writeDraft,clearDraft,clearLearnerDrafts,validAnswers} from './auvo-drafts.mjs?v=22';
-import {assignedTo,createBookHomework,createPaperAssessment,saveBookReview,publishOnline,changeExamAvailability,cancelExam} from './auvo-academic.mjs?v=22';
-import {emptyLiveState} from './auvo-live-model.mjs?v=22';
-import {makeLoginCard,cardPdf,canvasBlob,downloadBlob,cardFileName} from './auvo-login-card.mjs?v=22';
-import {cairoDate,members,addSeries,markDaily,sessionUnits,setSessionUnits,setStudentSessionUnits,cancelDaily,restoreDaily,editStudent,datedPayment,monthSummary,meetingLink} from './auvo-daily.mjs?v=22';
-import {dueReminders,newDueReminders,recordDueReminders} from './auvo-launch.mjs?v=22';
-import {setupInstall} from './auvo-install.mjs?v=22';
+import {studentNotices,accountAlerts,activeStudentExam,incomingMessageNotices} from './auvo-notifications.mjs?v=24';
+import {academicReport,parentReport,reportCanvases,reportPdf} from './auvo-reports.mjs?v=24';
+import {learningRecord,gradeBackup,gradeBackupCsv,monthlyAchievement,achievementCanvas} from './auvo-learning-record.mjs?v=24';
+import {certificateTemplates,certificateDraft,issueCertificate,revokeCertificate,certificateImage,renderCertificate,certificateFileName} from './auvo-certificates.mjs?v=24';
+import {timedStatus,timedWindow,changeTimedWindow} from './auvo-timed.mjs?v=24';
+import {readDraft,writeDraft,clearDraft,clearLearnerDrafts,validAnswers} from './auvo-drafts.mjs?v=24';
+import {assignedTo,createBookHomework,createPaperAssessment,saveBookReview,publishOnline,changeExamAvailability,cancelExam} from './auvo-academic.mjs?v=24';
+import {emptyLiveState} from './auvo-live-model.mjs?v=24';
+import {makeLoginCard,cardPdf,canvasBlob,downloadBlob,cardFileName} from './auvo-login-card.mjs?v=24';
+import {cairoDate,members,addSeries,markDaily,sessionUnits,setSessionUnits,setStudentSessionUnits,cancelDaily,restoreDaily,editStudent,datedPayment,monthSummary,meetingLink} from './auvo-daily.mjs?v=24';
+import {dueReminders,newDueReminders,recordDueReminders} from './auvo-launch.mjs?v=24';
+import {setupInstall} from './auvo-install.mjs?v=24';
 const KEY='auvo-live-preferences-v1';
 let state=emptyLiveState(), live=null, busy=false, committedState=null, currentCard=null, cardCanvas=null, selectedMonth=cairoDate().slice(0,7);
 let activityReport=[],activityLoading=false,activityGroup='';
@@ -96,9 +98,26 @@ function removeAssessmentDraft(id){
  replaceDraftRecord(tombstone);localDraftSave();queueAssessmentSync(tombstone);
  if(draft.id===id){draft={title:'',type:'quiz',questions:[]};ai=freshAI();const first=activeRecords()[0];if(first)activateAssessmentDraft(first);else draftStatusLabel('Private draft · not published');}
 }
-function addImportedQuestions(text){const qs=parseMixedQuestions(text);if(!qs.length)throw Error('No questions found. Check the source text.');if(draft.questions.length+qs.length>100)throw Error('A draft supports at most 100 questions.');draft.questions.push(...qs.map(q=>!isWritten(q)&&q.options.length<2?{...q,options:[...q.options,...Array(4-q.options.length).fill('')]}:q));draft.importText=text;draft.lastImportedText=text;persistAssessmentDraft();render();toast(qs.length+' questions imported. Review answers and warning labels.');}
+function mergeImportedQuestions(incoming){
+ const key=q=>JSON.stringify([String(q.text??'').trim().toLowerCase(),q.kind??'objective',(q.options??[]).map(x=>String(x).trim().toLowerCase())]);
+ const textKey=q=>String(q.text??'').trim().toLowerCase();
+ const next=draft.questions.slice(),used=new Set(next.map(key));let added=0,repaired=0;
+ for(const raw of incoming){
+  const q=!isWritten(raw)&&raw.options.length<2?{...raw,options:[...raw.options,...Array(4-raw.options.length).fill('')]}:raw;
+  const k=key(q);if(used.has(k))continue;
+  const ix=isWritten(q)?next.findIndex(old=>!isWritten(old)&&!old.verified&&old.importWarning&&old.answer==null&&(old.options??[]).every(o=>!String(o).trim())&&textKey(old)===textKey(q)):-1;
+  if(ix>=0){used.delete(key(next[ix]));next[ix]={...q,id:next[ix].id};repaired++;}
+  else{next.push(q);added++;}
+  used.add(k);
+ }
+ if(next.length>100)throw Error('Draft limit: 100 questions. Import fewer questions; pasted text is kept.');
+ draft.questions=next;return {added,repaired};
+}
+function announceImport(result,format){const {added,repaired}=result;if(!added&&!repaired){toast('These questions are already in the draft. Nothing was duplicated.');return;}persistAssessmentDraft();render();toast((added?added+' questions imported'+(format?' from '+format:'')+'. ':'')+(repaired?repaired+' written question(s) repaired. ':'')+'Review answers before publishing.');}
+function addImportedQuestions(text){let qs;try{qs=importChatGPTResponse(text,100).questions}catch(e){if(!String(e.message).includes('No recognizable questions'))throw e;qs=parseMixedQuestions(text);}if(!qs.length)throw Error('No questions found. Check the source text.');const result=mergeImportedQuestions(qs);draft.importText=text;draft.lastImportedText=text;persistAssessmentDraft();announceImport(result,'');}
+function addManualQuestion(q){if(draft.questions.length>=100)throw Error('Maximum 100 questions.');draft.questions.push(q);persistAssessmentDraft();render();document.getElementById?.('draft-question-'+q.id)?.scrollIntoView?.({block:'center',behavior:'smooth'});toast('Question '+draft.questions.length+' added.');}
 function changeDraftQuestionType(q,type){
- if(writtenTypes.includes(type)){q.kind='written';q.format=type;q.marks=q.marks||1;q.modelAnswer=q.modelAnswer||'';q.options=[];q.answer=null;}
+ if(writtenTypes.includes(type)){q.kind='written';q.format=type;q.marks=q.marks||1;q.modelAnswer=q.modelAnswer||((q.options??[]).every(o=>!String(o).trim())?String(q.importWarning??'').match(/Answer could not be matched: (.+?)(?: More than six choices; review before publishing\.|$)/s)?.[1]??'':'');q.options=[];q.answer=null;}
  else{const previously=questionKind(q);delete q.kind;delete q.format;delete q.modelAnswer;q.options=type==='True / False'?['True','False']:previously==='Multiple choice'&&q.options?.length>=2?q.options:['','','',''];q.answer=null;}
  q.verified=false;delete q.importWarning;delete q.warning;
 }
@@ -193,14 +212,14 @@ function previewGroupPicker(){
 }
 function profilePrefs(){return role==='teacher'?(state.settings.teacherProfile??{}):(state.profilePreferences??{});}
 function displayName(){return profilePrefs().displayName?.trim()||(role==='teacher'?'Miss Ayoya':currentStudent()?.name??'Explorer');}
-function displayAvatar(cls=''){const p=profilePrefs(),st=currentStudent();if(p.avatarChoice==='custom'&&/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(p.photo||'')&&p.photo.length<=12000)return '<img class="personal-avatar '+cls+'" src="'+esc(p.photo)+'" alt="">';if(studentAvatars.some(([id])=>id===p.avatarChoice))return personalAvatar({avatar:{type:p.avatarChoice}},cls);if(role==='teacher')return '<img class="personal-avatar '+cls+'" src="auvo-mascot-ui.webp" alt="">';return personalAvatar(st,cls);}
+function displayAvatar(cls=''){const p=profilePrefs(),st=currentStudent();if(p.avatarChoice==='custom'&&validProfilePhoto(p.photo))return '<img class="personal-avatar '+cls+'" src="'+esc(p.photo)+'" alt="">';if(studentAvatars.some(([id])=>id===p.avatarChoice))return personalAvatar({avatar:{type:p.avatarChoice}},cls);if(role==='teacher')return '<img class="personal-avatar '+cls+'" src="auvo-mascot-ui.webp" alt="">';return personalAvatar(st,cls);}
 function welcomeHeader(){return '<header class="hero glass auvo-welcome"><div><h1>Welcome, '+esc(displayName())+'!</h1><p>Your adventure with your Ayoy</p></div><button class="welcome-avatar" data-act="go" data-page="profile" aria-label="Open profile">'+displayAvatar('welcome-picture')+'</button></header>';}
 const barSVG={bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',refresh:'M20 11a8 8 0 1 0-2.2 5.5M20 4v7h-7',logout:'M10 3H4v18h6M12 12h9m-4-4 4 4-4 4',moon:'M20 14a8 8 0 0 1-10-10 8 8 0 1 0 10 10Z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'};
 function topButton(icon,label,act,attrs='',badge=''){return '<button class="top-action" type="button" data-act="'+act+'" '+attrs+' aria-label="'+esc(label)+'" title="'+esc(label)+'"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+barSVG[icon]+'"/></svg><span class="top-action-label">'+esc(label)+'</span>'+badge+'</button>';}
 function topBar(){const count=unreadCount(),dark=state.settings.appearance==='original';return '<div class="top fixed-toolbar"><div class="top-identity">'+displayAvatar('top-avatar')+'<div><strong>'+esc(displayName())+'</strong><br><small>AUVO · Private learning</small></div></div><div class="toolbar-actions">'+topButton('bell','Notifications','go','data-page="notifications"','<span id="unread-bell-count" class="bell-counter" '+(!count?'hidden':'')+'>'+(count>99?'99+':count)+'</span>')+topButton('refresh','Refresh','refresh')+topButton(dark?'sun':'moon',dark?'Light mode':'Dark mode','toggle-dark','aria-pressed="'+dark+'"')+topButton('logout','Sign out','logout')+'</div></div>';}
 function profileView(){
  const prefs=profilePrefs(),choices=[['','Original avatar'],...studentAvatars,['custom','My favourite image']];
- return section('My Profile','Make your private account feel like you. Your official name and records stay unchanged.')+'<article class="card"><div class="profile-preview">'+displayAvatar('avatar-large')+'<h3>'+esc(displayName())+'</h3></div>'+form('profile-preferences','<label class="full-field">Display name<input name="displayName" maxlength="40" value="'+esc(prefs.displayName??'')+'" placeholder="'+esc(role==='teacher'?'Miss Ayoya':currentStudent()?.name??'Your name')+'"></label><h3 class="full-field">Choose your avatar</h3><div class="personal-avatar-picker full-field">'+choices.map(([id,label])=>'<label class="avatar-option"><input type="radio" name="avatarChoice" value="'+id+'" '+((prefs.avatarChoice??'')===id?'checked':'')+' required>'+ (id==='custom'?(prefs.photo?'<img class="personal-avatar avatar-choice" src="'+esc(prefs.photo)+'" alt="">':'<span class="icon">📷</span>'):id===''?(role==='teacher'?'<img class="personal-avatar avatar-choice" src="auvo-mascot-ui.webp" alt="">':personalAvatar(currentStudent(),'avatar-choice')):personalAvatar({avatar:{type:id}},'avatar-choice'))+'<span>'+esc(label)+'</span></label>').join('')+'</div><label class="full-field">Favourite image (optional PNG, JPG, WEBP)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><small class="full-field">Choose My favourite image to use a picture. Images stay private to your account; use a drawing or avatar you have permission to use. Other learners cannot see it.</small>','Save profile')+'</article>';
+ return section('My Profile','Make your private account feel like you. Your official name and records stay unchanged.')+'<article class="card"><div class="profile-preview">'+displayAvatar('avatar-large')+'<h3>'+esc(displayName())+'</h3></div>'+form('profile-preferences','<label class="full-field">Display name<input name="displayName" maxlength="40" value="'+esc(prefs.displayName??'')+'" placeholder="'+esc(role==='teacher'?'Miss Ayoya':currentStudent()?.name??'Your name')+'"></label><h3 class="full-field">Choose your avatar</h3><div class="personal-avatar-picker full-field">'+choices.map(([id,label])=>'<label class="avatar-option"><input type="radio" name="avatarChoice" value="'+id+'" '+((prefs.avatarChoice??'')===id?'checked':'')+' required>'+ (id==='custom'?(validProfilePhoto(prefs.photo)?'<img class="personal-avatar avatar-choice" src="'+esc(prefs.photo)+'" alt="">':'<span class="icon">📷</span>'):id===''?(role==='teacher'?'<img class="personal-avatar avatar-choice" src="auvo-mascot-ui.webp" alt="">':personalAvatar(currentStudent(),'avatar-choice')):personalAvatar({avatar:{type:id}},'avatar-choice'))+'<span>'+esc(label)+'</span></label>').join('')+'</div><label class="full-field">Favourite image (JPG, PNG, WebP or iPhone photo)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"></label><small class="full-field">Choose a picture; AUVO compresses it automatically on your device. Images stay private to your account; use a drawing or avatar you have permission to use. Other learners cannot see it.</small>','Save profile')+'</article>';
 }
 function otherStudent(){return section('Other','Your private space and extra features.')+previewGroupPicker()+'<div class="student-other-grid">'+studentOther.map(([k,title,icon])=>'<button class="home-tile glass" data-act="go" data-page="'+k+'">'+ic(icon)+'<strong>'+esc(title)+'</strong><span aria-hidden="true">›</span></button>').join('')+'</div>';}
 function studentPayments(){
@@ -614,8 +633,8 @@ function studio(){
  if(!draft.id)startAssessmentDraft({type:'quiz'},false);
  if(draft.type==='homework'&&(!draft.target||!audienceOptions(state,draft.target).length)){draft.target=defaultTarget();draft.excludedIds=[];}
  const method=draft.method??'',exam=draft.type==='quiz';
- const importMarkup=card('Import existing questions','studio','<p>Paste one mixed exam, including section headings, numbered questions, choices and answers. True/False choices are added automatically; written model answers stay private.</p><label>Paste or edit source text<textarea id="source" rows="10" maxlength="100000" placeholder="Question 1: Choose the correct answer…">'+esc(draft.importText??'')+'</textarea></label><label>Or upload a TXT file<input type="file" accept=".txt,text/plain" id="text-file"></label><div class="row">'+button('Try mixed sample','sample','','secondary small')+button('Import questions','import','','gold')+'</div>','full');
- const chosen=method==='chatgpt'?aiStudioCards():method==='import'?importMarkup:method==='manual'?card('Create manually','homework','<p>Pick the type for each question. You can mix all formats in one exam.</p>'+addQuestionButtons(),'full'):'';
+ const importMarkup=card('Import existing questions','studio','<p>Paste one mixed exam, including section headings, numbered questions, choices and answers. True/False choices are added automatically. Essay, Complete, Compare, Give Reason and What Happens If are imported as written questions; model answers stay private. Re-importing the same source safely avoids duplicates and repairs recognized unreviewed written items.</p><label>Paste or edit source text<textarea id="source" rows="10" maxlength="100000" placeholder="Question 1: Choose the correct answer…">'+esc(draft.importText??'')+'</textarea></label><label>Or upload a TXT file<input type="file" accept=".txt,text/plain" id="text-file"></label><div class="row">'+button('Try mixed sample','sample','','secondary small')+button('Import questions','import','','gold')+'</div>','full');
+ const chosen=method==='chatgpt'?aiStudioCards():method==='import'?importMarkup:method==='manual'?card('Create manually','homework','<p>Add a written question and choose Give Reason, Compare, Complete, What Happens If, or Written Answer from its Question type menu. You can mix all formats in one exam.</p>'+addQuestionButtons(),'full'):'';
  return section(exam?'Create Exam':'Create Online Homework','Set up the assessment, choose how to build questions, then review and publish.')+'<div class="row between"><span id="draft-save-state" class="pill ok">'+esc(draftSaveStatus)+'</span><div class="row">'+button('New exam','new-draft','data-kind="quiz"','secondary small')+button('New homework','new-draft','data-kind="homework"','secondary small')+'</div></div>'+draftListMarkup()+'<div class="grid exam-builder">'+draftSettingsMarkup()+card('2 · Create your questions','studio','<div class="exam-methods">'+[['chatgpt','Create with ChatGPT'],['import','Import existing questions'],['manual','Create manually']].map(([id,name])=>button(name,'draft-method','data-id="'+id+'"',method===id?'gold':'secondary')).join('')+'</div><p><small>Choose a method to see its steps below. You may switch methods without losing questions.</small></p>','full')+chosen+card('3 · Review questions · '+draft.questions.length,'notes','<p>All questions are private until published. Review every answer, including generated and imported answers.</p><div id="draft-questions">'+draft.questions.map(questionEditor).join('')+'</div>'+addQuestionButtons()+'<div class="row" style="margin-top:14px">'+button('Student preview','student-preview','','secondary')+button(exam?'Publish exam':'Publish homework','confirm-publish','','gold')+'</div>','full')+'<details class="card full"><summary>Question Bank</summary>'+questionBankMarkup()+'</details></div>';
 }
 function library(){
@@ -699,6 +718,7 @@ function settings(){return (role==='teacher'?vacationMarkup()+termSettingsMarkup
 function form(name,fields,submitLabel='Save'){return '<form method="post" id="modal-form" data-form="'+name+'"><div class="form-grid">'+fields+'</div><div class="row" style="margin-top:16px"><button type="submit" class="btn gold">'+esc(submitLabel)+'</button></div></form>'}
 function questionMarkup(q,interactive=false){if(isWritten(q))return '<div class="question"><span class="pill">'+esc(q.format)+' · '+maxMarks(q)+' mark(s)</span><strong style="display:block;margin:8px 0">'+esc(q.text)+'</strong>'+(interactive?'<label>Your answer<textarea rows="4" maxlength="'+answerLimit+'" data-quiz-answer="'+esc(q.id)+'" placeholder="Write your answer here…">'+esc(answers[q.id]??'')+'</textarea></label>':'<textarea rows="3" readonly placeholder="Student writes an answer here"></textarea>')+'</div>';return '<div class="question"><small class="pill">'+maxMarks(q)+' mark(s)</small><strong style="display:block;margin:8px 0">'+esc(q.text)+'</strong>'+q.options.map((o,i)=>'<label class="check">'+(interactive?'<input name="q_'+esc(q.id)+'" type="radio" data-quiz-answer="'+esc(q.id)+'" value="'+i+'" '+(answers[q.id]===i?'checked':'')+'>':'<span class="pill">'+(i+1)+'</span>')+esc(o)+'</label>').join('')+'</div>'}
 root.addEventListener('change',async e=>{let t=e.target;if(busy)return;if(t.id==='preview-group-select'&&role==='student'){switchPreviewGroup(t.value);render();return}if(t.id==='ai-material-file'||t.id==='ai-response-file'){if(role!=='teacher'||!t.files?.[0])return;busy=true;try{const f=t.files[0];if(t.id==='ai-material-file'){toast('Reading source locally…');ai.source=await extractEducationalText(f);ai.prompt='';ai.consent=false;persistAssessmentDraft();render();toast('Source is ready. Review its text.')}else{if(f.size>200000)throw Error('Result file must be under 200 KB.');ai.response=await f.text();persistAssessmentDraft();render();toast('Result ready to import.')}}catch(err){toast(err.message)}finally{busy=false}return}if(t.id==='activity-group'){activityGroup=t.value;render();return}if(t.id==='message-group-filter'){messageFilter=t.value;messageSelected=null;await refreshMessages();return}if(t.id==='availability-date'){availabilityDate=t.value||cairoDate();render();return}if(t.id==='attendance-date'){attendanceDate=t.value||cairoDate();render();return}if(t.id==='finance-month'){selectedMonth=t.value||cairoDate().slice(0,7);render();return}if(t.id==='text-file'){if(role!=='teacher')return;try{if(!t.files[0]||t.files[0].size>100000)throw Error('Choose a TXT file under 100 KB.');const tx=await t.files[0].text();draft.importText=tx;persistAssessmentDraft();render();toast('TXT loaded. Check the text and press Import questions.');}catch(e){toast(e.message)}return}if(t.dataset.setting){state.settings[t.dataset.setting]=t.type==='checkbox'?t.checked:Number(t.value);try{await save();render()}catch(err){toast(err.message)}}});
+document.addEventListener('change',e=>{const t=e.target;if(t.name==='photo'&&t.files?.length){const custom=t.closest('form')?.querySelector('input[name="avatarChoice"][value="custom"]');if(custom)custom.checked=true;}});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.matches('[data-payment-frequency]')||role!=='teacher'||busy)return;busy=true;try{setPaymentFrequency(state,t.dataset.id,t.value);await save();openStudentFile(t.dataset.id,fileMonth);render();toast('Payment frequency saved.');}catch(err){toast(err.message);}finally{busy=false;}});
 document.addEventListener('change',e=>{if(e.target.id==='file-month'&&role==='teacher'&&fileStudentId&&!busy){try{openStudentFile(fileStudentId,e.target.value||cairoDate().slice(0,7))}catch(err){toast(err.message)}}});
 document.addEventListener('input',e=>{const t=e.target;
@@ -886,17 +906,17 @@ document.addEventListener('click',async e=>{let link=e.target.closest('[data-mat
  case 'resume-assessment-draft':{if(role!=='teacher')throw Error('Teacher only.');const r=activeRecords().find(x=>x.id===b.dataset.id);if(!r)throw Error('Draft unavailable.');if(draft.id&&draft.id!==r.id)persistAssessmentDraft();activateAssessmentDraft(r);page='studio';render();break;}
  case 'confirm-delete-assessment-draft':if(role!=='teacher')throw Error('Teacher only.');openModal('Delete this private draft?','<p>This discards the selected unpublished draft. Published assessments are not affected.</p>'+button('Delete draft','delete-assessment-draft','data-id="'+esc(b.dataset.id)+'"','gold'));break;
  case 'delete-assessment-draft':if(role!=='teacher')throw Error('Teacher only.');removeAssessmentDraft(b.dataset.id);modal.close();render();toast('Draft deleted.');break;
- case 'add-true-false':if(draft.questions.length>=100)throw Error('Maximum 100 questions.');draft.questions.push({id:uid(),text:'',options:['True','False'],answer:null,verified:false});persistAssessmentDraft();render();break;
+ case 'add-true-false':addManualQuestion({id:uid(),text:'',options:['True','False'],answer:null,verified:false});break;
  case 'add-option':{const q=draft.questions.find(x=>x.id===b.dataset.id);if(!q||isWritten(q)||q.options.length>=6)throw Error('Up to six choices.');q.options.push('');q.verified=false;persistAssessmentDraft();render();break;}
  case 'remove-option':{const q=draft.questions.find(x=>x.id===b.dataset.id),i=Number(b.dataset.index);if(!q||q.options.length<=2||!Number.isInteger(i)||i<0||i>=q.options.length)throw Error('Keep at least two choices.');q.options.splice(i,1);if(q.answer===i)q.answer=null;else if(q.answer>i)q.answer--;q.verified=false;persistAssessmentDraft();render();break;}
 
  case 'ai-prompt':if(role!=='teacher')throw Error('Teacher only.');ai.prompt=makeQuestionPrompt(ai);persistAssessmentDraft();render();toast('Prompt ready to copy.');break;
  case 'ai-copy':{if(role!=='teacher'||!ai.prompt)throw Error('Prepare the prompt again.');try{await navigator.clipboard.writeText(ai.prompt);toast('Copied. Open ChatGPT and paste the prompt.')}catch{let el=document.querySelector('#ai-prompt-output');el?.focus();el?.select();toast('Select and copy the prompt manually.')}break}
- case 'ai-import':{if(role!=='teacher')throw Error('Teacher only.');const result=importChatGPTResponse(ai.response,100);const key=q=>JSON.stringify([String(q.text??'').trim().toLowerCase(),q.kind??'objective',(q.options??[]).map(x=>String(x).trim().toLowerCase())]);const used=new Set(draft.questions.map(key)),qs=[];for(const q of result.questions){const k=key(q);if(used.has(k))continue;used.add(k);qs.push(q);}if(draft.questions.length+qs.length>100)throw Error('Draft limit: 100 questions. Import fewer questions; pasted text is kept.');if(!qs.length){toast('These questions are already in the draft. Nothing was duplicated.');break;}draft.questions.push(...qs);persistAssessmentDraft();render();toast(qs.length+' questions imported from '+result.format+'. '+(qs.filter(q=>q.importWarning).length+' flagged for review. ')+'Review before publishing.');break}
+ case 'ai-import':{if(role!=='teacher')throw Error('Teacher only.');const result=importChatGPTResponse(ai.response,100);announceImport(mergeImportedQuestions(result.questions),result.format);break}
  case 'sample':draft.importText=mixedSample;document.querySelector('#source').value=mixedSample;persistAssessmentDraft();break;
- case 'import':{let tx=document.querySelector('#source')?.value??draft.importText??'';if(!tx.trim())throw Error('Paste questions first.');if(tx===draft.lastImportedText)throw Error('This exact text was already imported into this draft. Edit it first, or edit the questions below.');addImportedQuestions(tx);break}
- case 'add-written':if(draft.questions.length>=100)throw Error('Maximum 100 questions.');draft.questions.push({id:uid(),kind:'written',format:'Give Reason',text:'',modelAnswer:'',marks:1,options:[],answer:null,verified:false});persistAssessmentDraft();render();break;
- case 'add-question':if(draft.questions.length>=100)throw Error('Maximum 100 questions.');draft.questions.push({id:uid(),text:'',options:['','','',''],answer:null,verified:false});persistAssessmentDraft();render();break;
+ case 'import':{let tx=document.querySelector('#source')?.value??draft.importText??'';if(!tx.trim())throw Error('Paste questions first.');addImportedQuestions(tx);break}
+ case 'add-written':addManualQuestion({id:uid(),kind:'written',format:'Written Answer',text:'',modelAnswer:'',marks:1,options:[],answer:null,verified:false});break;
+ case 'add-question':addManualQuestion({id:uid(),text:'',options:['','','',''],answer:null,verified:false});break;
  case 'remove-question':draft.questions=draft.questions.filter(q=>q.id!==b.dataset.id);persistAssessmentDraft();render();break;
  case 'student-preview':openModal('Student view • answer key hidden','<h3>'+esc(draft.title||'Untitled assessment')+'</h3>'+academicDetails(draft)+(draft.questions.map(q=>questionMarkup(q)).join('')||'No questions yet.'));break;
  case 'confirm-publish':{if(role!=='teacher')throw Error('Teacher only.');if(!draft.title?.trim())throw Error('Enter the assessment title first.');if(draft.type==='quiz'&&!draft.timed&&!draft.examTime)draft.examDate='';if(!draft.questions.length)throw Error('Add at least one question.');const invalid=draft.questions.findIndex(q=>!validQuestion(q));if(invalid!==-1)throw Error('Review question '+(invalid+1)+' and its answer first.');const recipients=examAudience(state,draft);if(draft.type==='quiz'&&draft.timed){if(!draft.examEndTime)throw Error('Choose the exam closing time.');timedWindow(draft);}if(draftRecords.some(r=>r.id===draft.id&&r.deleted))throw Error('This draft was discarded. Start a new exam.');persistAssessmentDraft();openModal('Confirm publication','<p>Publish "'+esc(draft.title)+'" to the selected learners? Only reviewed questions will be accepted.</p>'+recipientSummary(recipients)+button('Publish','publish-now','','gold'));break;}
@@ -928,7 +948,7 @@ document.addEventListener('submit',async e=>{
  try{
   if(formId==='message-form'){if(!messageSelected)throw Error('Choose a conversation.');await live.sendPrivateMessage(messageSelected,d.text);f.reset();await refreshMessages();toast('Message sent.');return;}
   if(formId==='login-form'){
-   if(!live)live=await import('./auvo-live-backend.mjs?v=22');
+   if(!live)live=await import('./auvo-live-backend.mjs?v=24');
    let info=await live.login(loginRole,d.identifier,d.password,new FormData(f).has('remember'));
    f.reset();d.password='';await enter(info);toast('Welcome to AUVO.');return;
   }
@@ -937,7 +957,7 @@ document.addEventListener('submit',async e=>{
   if(f.dataset.form==='request-avatar'){if(role!=='student')throw Error('Student only.');await live.sendPrivateMessage(activeStudent,avatarRequestMessage(d.avatar));modal.close();render();toast('Avatar request sent to Miss Ayoya.');return;}
   if(f.dataset.form==='profile-preferences'){
    if(!role)throw Error('Sign in first.');const displayName=String(d.displayName??'').trim(),avatarChoice=String(d.avatarChoice??'');if(displayName.length>40||(!['','custom'].includes(avatarChoice)&&!studentAvatars.some(([id])=>id===avatarChoice)))throw Error('Check your profile name and avatar.');
-   let photo='';if(avatarChoice==='custom'){photo=d.photo?.size?await prepareGroupAvatar(d.photo,{dimension:144,maxDataLength:12000}):profilePrefs().photo??'';if(!photo)throw Error('Choose a favourite image first.');}
+   let photo='';if(avatarChoice==='custom'){photo=d.photo?.size?await prepareProfilePhoto(d.photo):profilePrefs().photo??'';if(!photo)throw Error('Choose a favourite image first.');}
    const value={displayName,avatarChoice,photo};
    if(role==='student'){if(!live.saveProfilePreferences)throw Error('Profile update is not available yet.');state.profilePreferences=await live.saveProfilePreferences(value);}
    else{state.settings.teacherProfile=value;await save();}
@@ -1027,7 +1047,7 @@ render();
 setupInstall(root);
 // Resume a saved Firebase session without accepting a cached student profile.
 (async()=>{try{
- live=await import('./auvo-live-backend.mjs?v=22');const info=await live.restore();
+ live=await import('./auvo-live-backend.mjs?v=24');const info=await live.restore();
  if(info){if(loginRole&&info.role!==loginRole){sessionMismatch=info;booting=false;render()}else await enter(info)}else{booting=false;render()}
  // A different account or sign-out in another tab must not leave old private data onscreen.
  live.watchAuth?.(uid=>{if(!manualSignOut&&signedInUid&&uid!==signedInUid)location.reload()});

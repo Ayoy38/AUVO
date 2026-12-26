@@ -1,8 +1,8 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
-import {simpleFinance} from './auvo-payments-simple.mjs?v=22';
-import {money} from './core.mjs?v=22';
-import {studentFile} from './auvo-student-file.mjs?v=22';
-import {monthSummary,cairoDate,sessionUnits} from './auvo-daily.mjs?v=22';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {simpleFinance} from './auvo-payments-simple.mjs?v=24';
+import {money} from './core.mjs?v=24';
+import {studentFile} from './auvo-student-file.mjs?v=24';
+import {monthSummary,cairoDate,sessionUnits} from './auvo-daily.mjs?v=24';
 // User-controlled private report, drawn only from actual saved records.
 export function academicReport(s,studentId,includeArchived=false){
  const st=s.students.find(st=>st.id===studentId);if(!st||isPreviewStudent(st))throw Error('Choose a real student. Test accounts are excluded from reports.');

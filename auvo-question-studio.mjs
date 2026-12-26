@@ -1,6 +1,6 @@
-import {parseMixedQuestions} from './auvo-mixed-import.mjs?v=22';
-import {writtenTypes,validQuestion} from './auvo-written.mjs?v=22';
-import {uid} from './core.mjs?v=22';
+import {parseMixedQuestions,classifyHeader,inferWritten} from './auvo-mixed-import.mjs?v=24';
+import {writtenTypes,validQuestion} from './auvo-written.mjs?v=24';
+import {uid} from './core.mjs?v=24';
 export const AI_SOURCE_LIMIT=35000;
 export const AI_FILE_LIMIT=8*1024*1024;
 export const freshAI=()=>({mode:'generate',type:'mixed',count:'10',level:'Grade 6',difficulty:'mixed',language:'English',topic:'',source:'',attach:false,consent:false,prompt:'',response:''});
@@ -19,7 +19,7 @@ export function makeQuestionPrompt(d){
  'Level: '+(level||'school learners')+'; difficulty: '+difficulty+'; language: '+language+'.'+(mode==='extract'?' Preserve original language when extracting.':''),
  topic?'Topic: '+topic:'',
  d.attach?'I will attach the educational source file separately in this chat. Wait for it if it is missing.':'',
- 'Return the actual questions as simple copyable plain text. Start each question with a type tag, then its wording. Use this format (repeat for each question):\n[MCQ] Which material is magnetic?\nA. Wood\nB. Iron\nC. Glass\nD. Paper\nAnswer: B\nMarks: 1\n\n[True / False] Light travels through a vacuum.\nAnswer: True\nMarks: 1\n\n[Give Reason] Why can we see the Moon?\nModel answer: The Moon reflects sunlight.\nMarks: 2\nUse [Complete], [Compare], [What Happens If], or [Give Reason] for written items. Put the answer directly under each question, not in a separate key. Use one complete accepted alternative per line for written answers, and leave unknown answers blank. Marks must be integers 1–10. Do not write introductory or closing remarks. No student data. AUVO also accepts valid JSON, but plain text is preferred.',
+ 'Return the actual questions as simple copyable plain text. Start each question with a type tag, then its wording. Use this format (repeat for each question):\n[MCQ] Which material is magnetic?\nA. Wood\nB. Iron\nC. Glass\nD. Paper\nAnswer: B\nMarks: 1\n\n[True / False] Light travels through a vacuum.\nAnswer: True\nMarks: 1\n\n[Give Reason] Why can we see the Moon?\nModel answer: The Moon reflects sunlight.\nMarks: 2\nUse [Complete], [Compare], [What Happens If], [Give Reason], or [Written Answer] for written items. Put the answer directly under each question, not in a separate key. Use one complete accepted alternative per line for written answers, and leave unknown answers blank. Marks must be integers 1–10. Do not write introductory or closing remarks. No student data. AUVO also accepts valid JSON, but plain text is preferred.',
  source?'REFERENCE MATERIAL START\n'+source+'\nREFERENCE MATERIAL END':''
  ].filter(Boolean).join('\n\n');
 }
@@ -63,12 +63,12 @@ function findJSONList(raw){
 }
 function stringValue(q,...keys){for(const k of keys){const v=q?.[k];if(typeof v==='string'||typeof v==='number')return String(v).trim();if(Array.isArray(v)&&v.every(x=>typeof x==='string'))return v.join('\n').trim();}return '';}
 function writtenFormat(value,text){
- const t=norm(value+' '+text);
+ const t=norm(value+' '+text).replace(/[_-]+/g,' ');
  if(/\b(?:give (?:a )?reasons?|explain why)\b/i.test(t))return 'Give Reason';
  if(/\bcompare\b|comparison/i.test(t))return 'Compare';
- if(/what (?:happens?|would happen) if/i.test(t))return 'What Happens If';
+ if(/what (?:happens?|would happen)(?: if| when)?/i.test(t))return 'What Happens If';
  if(/\bcomplete\b|fill (?:in )?(?:the )?blank/i.test(t))return 'Complete';
- return null;
+ return classifyHeader(t)??inferWritten(t)??null;
 }
 function choiceList(q){
  const src=q.options??q.choices??q.answers??[];
@@ -86,16 +86,17 @@ function matchAnswer(value,opts,labels,{index=false,tf=false}={}){
  const found=opts.map(norm).reduce((out,o,i)=>o===v?[...out,i]:out,[]);return found.length===1?found[0]:null;
 }
 function jsonQuestion(q){
- const warnings=[],text=stringValue(q,'text','question','stem','prompt','statement'),type=String(q.kind??q.type??q.format??''),model=stringValue(q,'modelAnswer','model_answer','sampleAnswer','expectedAnswer','answerText','acceptableAnswers');
+ const warnings=[],text=stringValue(q,'text','question','stem','prompt','statement'),type=String(q.type??q.kind??q.questionType??q.question_type??q.format??''),model=stringValue(q,'modelAnswer','model_answer','sampleAnswer','expectedAnswer','expected_answer','answerText','acceptableAnswers','acceptedAnswers','modelAnswers');
  const rawOptions=choiceList(q),isTF=/true[\s_/-]*(?:or|and)?[\s_/-]*false|^tf$/i.test(type)||(!rawOptions.length&&typeof(q.answer??q.correctAnswer)==='boolean');
- const format=writtenFormat(String(q.format??type),'')??(!rawOptions.length&&!isTF?writtenFormat('',text):null);
+ const declared=writtenFormat(String(q.format??q.subtype??q.subType??type),''),explicitObjective=/^(?:mcq|multiple[ _-]?choice|tf|true[ _\/-]*false)$/i.test(type)||isTF;
+ const format=declared&&writtenTypes.includes(declared)?declared:!explicitObjective&&!rawOptions.length?inferWritten(text):null;
  let marks=q.marks??q.points??q.score??1;marks=Number(marks);if(!Number.isInteger(marks)||marks<1||marks>10){warnings.push('Marks need review (use 1–10).');marks=1;}
  if(!text)warnings.push('Question text is missing. Enter it before publishing.');
- if(format||/^(?:written|short.answer|open.ended|essay)$/i.test(type)||(!rawOptions.length&&model)){
+ if(!explicitObjective&&(format||/^(?:written(?:[ _-]answer)?|short.answer|long.answer|open.ended|essay|free.response|subjective)$/i.test(type)||(!rawOptions.length&&model)||(!rawOptions.length&&typeof(q.answer??q.correctAnswer??q.correct_answer)==='string'&&!/^[a-f](?:[.)]|$)/i.test(q.answer??q.correctAnswer??q.correct_answer)))){
   if(!format)warnings.push('Written question type was not specified; choose the right format.');
-  const modelAnswer=model||stringValue(q,'answer','correctAnswer','correct_answer','solution');if(!modelAnswer)warnings.push('Missing model answer.');
+  const modelAnswer=model||stringValue(q,'answer','correctAnswer','correct_answer','solution','answers');if(!modelAnswer)warnings.push('Missing model answer.');
   if(modelAnswer.length>3000||modelAnswer.split(/\r?\n/).filter(Boolean).length>10)warnings.push('Model answer is too long; shorten it before approving.');
-  return {id:uid(),kind:'written',format:format??'Complete',text,modelAnswer,marks,options:[],answer:null,verified:false,...(warnings.length?{importWarning:warnings.join(' ')}:{})};
+  return {id:uid(),kind:'written',format:format??'Written Answer',text,modelAnswer,marks,options:[],answer:null,verified:false,...(warnings.length?{importWarning:warnings.join(' ')}:{})};
  }
  let opts=rawOptions.map(o=>o.text),labels=rawOptions.map(o=>o.label);
  if(isTF&&!opts.length){opts=['True','False'];labels=['A','B'];}
@@ -110,7 +111,7 @@ function jsonQuestion(q){
 function plainTextResponse(raw){
  let clean=raw.replace(/^\s*```[^\n]*$/gm,'').replace(/\r\n?/g,'\n').trim();
  // Drop obvious surrounding chat prose, but keep section labels and actual questions.
- const lines=clean.split('\n'),first=lines.findIndex(x=>/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:(?:Question|Q)\s*\d+|(?:Section|Part)\s+(?:[A-Z]|\d+|one|two|three)\s*[:.\-–—]|\d+[.) :]|\[(?:MCQ|True|Complete|Compare|What|Give)|Multiple choice|MCQs?|True (?:or|and|\/) False|Give Reasons?|Complete the|Compare|What (?:happens|would happen))/i.test(x));
+ const lines=clean.split('\n'),first=lines.findIndex(x=>/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:(?:Question|Q)\s*\d+|(?:Section|Part)\s+(?:[A-Z]|\d+|one|two|three)\s*[:.\-–—]|\d+[.) :]|\[(?:MCQ|True|Complete|Compare|What|Give|Written|Essay|Short Answer)|Multiple choice|MCQs?|True (?:or|and|\/) False|Give Reasons?|Complete the|Compare|What (?:happens|would happen)|Written|Essay|Short Answer|Answer the following|Explain|Define|Describe|Why)/i.test(x));
  if(first>0)clean=lines.slice(first).join('\n');
  clean=clean.replace(/\n\s*(?:Let me know if|Would you like me to|I hope (?:this|that) helps)[\s\S]*$/i,'').trim();
  if(first<0&&!/(?:^|\n)\s*(?:\*\*)?(?:Answer|Model answer|Correct answer|A[.)])\s*[:.)]?/i.test(clean))throw Error('No recognizable questions yet. Paste the full ChatGPT questions and answers, or its JSON file.');
