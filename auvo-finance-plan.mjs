@@ -1,5 +1,5 @@
 import {uid} from './core.mjs';
-import {cairoDate} from './auvo-daily.mjs';
+import {cairoDate,sessionUnits} from './auvo-daily.mjs';
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const amountOk=n=>Number.isInteger(n)&&n>=0&&n<=100000000;
 function monthOf(s,e){return (e.date??(e.sessionId?s.sessions.find(x=>x.id===e.sessionId)?.date:undefined)??(e.at?cairoDate(new Date(e.at)):'1970-01-01')).slice(0,7)}
@@ -16,7 +16,7 @@ export function planFor(s,id,month){return (s.monthlyPlans??[]).find(p=>p.studen
 export function settlementPreview(s,id,month){
  const p=planFor(s,id,month);if(!p)throw Error('Set the monthly agreement first.');
  const completed=s.attendance.filter(a=>a.studentId===id&&a.status==='present'&&s.sessions.some(sess=>sess.id===a.sessionId&&sess.status!=='cancelled'&&sess.date.slice(0,7)===month&&sess.date<=cairoDate()));
- const free=completed.filter(a=>a.free===true).length,present=completed.length-free;
+ const count=items=>items.reduce((n,a)=>n+sessionUnits(s.sessions.find(x=>x.id===a.sessionId),a),0);const free=count(completed.filter(a=>a.free===true)),present=count(completed)-free;
  const missing=Math.max(0,p.expected-present),extras=Math.max(0,present-p.expected);
  // No confirmed chargeable attendance -> no tuition debt, regardless of the package fee.
  const target=present===0?0:Math.max(0,p.monthlyFee-missing*p.deduction)+extras*p.extraRate;
@@ -50,7 +50,7 @@ export function setSessionFree(s,sid,studentId,free){
  if(!a||!sess||sess.status==='cancelled')throw Error('Record present attendance before marking a lesson free.');
  if((a.free===true)===free)return false;
  const base=s.ledger.filter(e=>e.kind==='charge'&&e.studentId===studentId&&e.sessionId===sid).reduce((n,e)=>n+e.amount,0);
- const target=free?0:a.rate;
+ const target=free?0:a.rate*sessionUnits(sess,a);
  if(!Number.isInteger(target)||target<0)throw Error('Original charge is not valid.');
  if(target!==base)s.ledger.push({id:uid(),studentId,sessionId:sid,kind:'charge',amount:target-base,date:sess.date,at:new Date().toISOString(),note:free?'Free lesson':'Free lesson reversed'});
  a.free=free;return true;

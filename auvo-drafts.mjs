@@ -1,4 +1,4 @@
-import {validAnswer} from './auvo-written.mjs?v=17';
+import {validAnswer} from './auvo-written.mjs?v=18';
 // Private browser recovery, scoped to the authenticated learner and assignment.
 // Only student responses are stored; never model answers, keys, names or credentials.
 const prefix='auvo-answer-draft-v1:';

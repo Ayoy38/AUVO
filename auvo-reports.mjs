@@ -1,6 +1,7 @@
-import {money} from './core.mjs?v=17';
-import {studentFile} from './auvo-student-file.mjs?v=17';
-import {monthSummary,cairoDate} from './auvo-daily.mjs?v=17';
+import {simpleFinance} from './auvo-payments-simple.mjs?v=18';
+import {money} from './core.mjs?v=18';
+import {studentFile} from './auvo-student-file.mjs?v=18';
+import {monthSummary,cairoDate,sessionUnits} from './auvo-daily.mjs?v=18';
 // User-controlled private report, drawn only from actual saved records.
 export function academicReport(s,studentId,includeArchived=false){
  const st=s.students.find(st=>st.id===studentId);if(!st)throw Error('Choose a student.');
@@ -10,11 +11,11 @@ export function academicReport(s,studentId,includeArchived=false){
   const r=a.reviews[studentId].released;records.push({title:a.title,status:r.status,date:a.examDate||a.dueDate,score:r.score===null?'—':r.score+'/'+r.max});
  }
  records.sort((a,b)=>b.date.localeCompare(a.date));
- return {name:st.name,group:st.group,grade:st.grade,date:cairoDate(),present:attendance.filter(a=>a.status==='present').length,absent:attendance.filter(a=>a.status==='absent').length,cancelled:attendance.filter(a=>a.status==='cancelled').length,records,awards:(s.certificates??[]).filter(c=>c.studentId===studentId&&!c.revoked&&(includeArchived||!c.termArchiveId)).length};
+ return {name:st.name,group:st.group,grade:st.grade,date:cairoDate(),present:attendance.filter(a=>a.status==='present').reduce((n,a)=>n+sessionUnits(s.sessions.find(x=>x.id===a.sessionId),a),0),absent:attendance.filter(a=>a.status==='absent').reduce((n,a)=>n+sessionUnits(s.sessions.find(x=>x.id===a.sessionId),a),0),cancelled:attendance.filter(a=>a.status==='cancelled').length,records,awards:(s.certificates??[]).filter(c=>c.studentId===studentId&&!c.revoked&&(includeArchived||!c.termArchiveId)).length};
 }
 export function parentReport(s,studentId,month,includeFinance=false){
- const f=studentFile(s,studentId,month),base=academicReport(s,studentId,true);
- const attendance=f.rows.filter(x=>x.status!=='unmarked').map(x=>({title:'Lesson · '+x.title,date:x.date,status:x.status,score:(x.status==='present'?'Present':x.status==='absent'?'Absent':'Cancelled')+(includeFinance&&x.status==='present'?' · '+(f.unassigned>0&&x.payment!=='Paid'&&x.payment!=='No charge'?'Unallocated / check balance':x.payment):'')}));
+ const f=studentFile(s,studentId,month),base=academicReport(s,studentId,true),auto=new Map(simpleFinance(s,studentId).rows.map(r=>[r.sessionId,r.payment]));
+ const attendance=f.rows.filter(x=>x.status!=='unmarked').map(x=>({title:'Lesson · '+x.title+(x.units===2?' (Double)':''),date:x.date,status:x.status,score:(x.status==='present'?'Present':x.status==='absent'?'Absent':'Cancelled')+(includeFinance&&x.status==='present'?' · '+(auto.get(x.sessionId)??x.payment):'')}));
  const financial=includeFinance?[{title:'Opening balance',date:month,score:money(f.summary.opening)},{title:'Net charges (month)',date:month,score:money(f.summary.charges)},{title:'Payments received (month)',date:month,score:money(f.summary.paid)},{title:'Closing balance',date:month,score:money(f.summary.closing)}]:[];
  return {...base,title:'Parent Report',period:month,present:f.present,absent:f.absent,cancelled:f.cancelled,awards:(s.certificates??[]).filter(c=>c.studentId===studentId&&!c.revoked&&String(c.date).startsWith(month)).length,records:[...attendance,...base.records.filter(r=>r.date?.startsWith(month)),...financial],includeFinance:!!includeFinance,parent:true};
 }

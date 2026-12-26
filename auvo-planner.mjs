@@ -1,9 +1,9 @@
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=17';
-import {uid} from './core.mjs?v=17';
-import {cairoDate,members} from './auvo-daily.mjs?v=17';
-import {dayOf,addDays} from './auvo-timetable.mjs?v=17';
-import {assignedTo,examAudience} from './auvo-academic.mjs?v=17';
-import {selectedAudience} from './auvo-groups.mjs?v=17';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=18';
+import {uid} from './core.mjs?v=18';
+import {cairoDate,members} from './auvo-daily.mjs?v=18';
+import {dayOf,addDays} from './auvo-timetable.mjs?v=18';
+import {assignedTo,examAudience} from './auvo-academic.mjs?v=18';
+import {selectedAudience} from './auvo-groups.mjs?v=18';
 const validTime=t=>typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');

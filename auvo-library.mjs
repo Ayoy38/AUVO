@@ -1,6 +1,6 @@
 // Small files are stored as bounded, private byte chunks in the existing Spark Firestore.
-import {uid,validateText} from './core.mjs?v=17';
-import {targetInfo} from './auvo-academic.mjs?v=17';
+import {uid,validateText} from './core.mjs?v=18';
+import {targetInfo} from './auvo-academic.mjs?v=18';
 export const FILE_CHUNK=512*1024,FILE_MAX=4*1024*1024,LIBRARY_MAX=32*1024*1024;
 const fileTypes={pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',txt:'text/plain'};
 export const categories=['Interactive Website','Video','Revision','Worksheet','Model Answer','Presentation','Notes','Other'];

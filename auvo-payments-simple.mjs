@@ -1,6 +1,6 @@
-import {uid} from './core.mjs?v=17';
-import {cairoDate,members,markDaily,monthSummary} from './auvo-daily.mjs?v=17';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=17';
+import {uid} from './core.mjs?v=18';
+import {cairoDate,members,markDaily,monthSummary,sessionUnits} from './auvo-daily.mjs?v=18';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=18';
 const student=(s,id)=>{const st=s.students.find(x=>x.id===id&&!x.replacedBy);if(!st)throw Error('Student not found.');return st};
 export const paymentFrequency=st=>[1,2,8].includes(st?.paymentEvery)?st.paymentEvery:8;
 export function setPaymentFrequency(s,id,value){const n=Number(value);if(![1,2,8].includes(n))throw Error('Choose 1, 2 or 8 lessons.');student(s,id).paymentEvery=n;return n;}
@@ -13,7 +13,7 @@ export function lessonRows(s,id,today=cairoDate()){
   const a=attendance.get(sess.id);
   const status=sess.status==='cancelled'?'cancelled':vacationPaused(s,sess)?'vacation':a?.status??'unmarked';
   const charge=Math.max(0,charges.get(sess.id)??0);
-  return {sessionId:sess.id,date:sess.date,time:sess.historical?'':sess.time,title:sess.title,status,charge:status==='present'?charge:0,allocated:0,remaining:status==='present'?charge:0,historical:!!sess.historical};
+  return {sessionId:sess.id,units:sessionUnits(sess,a),date:sess.date,time:sess.historical?'':sess.time,title:sess.title,status,charge:status==='present'?charge:0,allocated:0,remaining:status==='present'?charge:0,historical:!!sess.historical};
  });
 }
 // All real, active receipts are applied oldest first after respecting explicit per-lesson assignments.
@@ -21,14 +21,25 @@ export function lessonRows(s,id,today=cairoDate()){
 export function simpleFinance(s,id,today=cairoDate()){
  const st=student(s,id),rows=lessonRows(s,id,today),entries=s.ledger.filter(e=>e.studentId===id);
  const receipts=entries.filter(e=>e.kind==='payment'&&e.amount>0&&(!validDate(e.date)||e.date<=today)&&!entries.some(r=>r.kind==='payment'&&r.reversalOf===e.id));
- const cash=receipts.reduce((n,p)=>n+p.amount,0),caps=new Map(receipts.map(p=>[p.id,p.amount])),rowMap=new Map(rows.map(r=>[r.sessionId,r]));
+ const cash=receipts.reduce((n,p)=>n+p.amount,0),caps=new Map(receipts.map(p=>[p.id,p.amount])),unitRows=[],bySession=new Map();
+ // Split only billing units, never actual attendance dates or session records.
+ for(const row of rows){
+  if(row.status!=='present')continue;
+  const list=[];for(let k=1;k<=row.units;k++){const charge=Math.floor(row.charge/row.units)+(k<=row.charge%row.units?1:0);const u={...row,unitIndex:k,unitKey:row.sessionId+(k>1?'~'+k:''),charge,allocated:0,remaining:charge};list.push(u);unitRows.push(u);}
+  bySession.set(row.sessionId,list);
+ }
  let left=cash;
- for(const a of s.paymentAllocations??[]){if(a.studentId!==id)continue;const row=rowMap.get(a.sessionId),cap=caps.get(a.paymentId)??0;if(!row||!cap)continue;const n=Math.min(row.remaining,cap,Math.max(0,a.amount));row.allocated+=n;row.remaining-=n;caps.set(a.paymentId,cap-n);left-=n;}
- for(const row of rows){const n=Math.min(left,row.remaining);row.allocated+=n;row.remaining-=n;left-=n;row.payment=row.status!=='present'?'—':row.charge===0?'Free':row.remaining===0?'Paid':row.allocated>0?'Part paid':'Unpaid';}
- const present=rows.filter(r=>r.status==='present'),payable=present.filter(r=>r.charge>0);
+ // Explicit allocations to a unit first, then older session-level assignments. If a double was corrected
+ // back to normal, money tied to its removed second unit remains in the general credit pool.
+ const allocations=(s.paymentAllocations??[]).filter(a=>a.studentId===id).sort((a,b)=>Number(!!b.unitIndex)-Number(!!a.unitIndex));
+ for(const a of allocations){const list=bySession.get(a.sessionId)??[];let available=Math.min(caps.get(a.paymentId)??0,Math.max(0,a.amount));
+  for(const u of list){if(a.unitIndex&&u.unitIndex!==a.unitIndex)continue;const n=Math.min(u.remaining,available);u.allocated+=n;u.remaining-=n;available-=n;caps.set(a.paymentId,(caps.get(a.paymentId)??0)-n);left-=n;}}
+ for(const u of unitRows){const n=Math.min(left,u.remaining);u.allocated+=n;u.remaining-=n;left-=n;u.payment=u.charge===0?'Free':u.remaining===0?'Paid':u.allocated>0?'Part paid':'Unpaid';}
+ for(const row of rows){const units=bySession.get(row.sessionId)??[];row.allocated=units.reduce((n,r)=>n+r.allocated,0);row.remaining=units.reduce((n,r)=>n+r.remaining,0);row.payment=row.status!=='present'?'—':row.charge===0?'Free':row.remaining===0?'Paid':row.allocated>0?'Part paid':'Unpaid';}
+ const present=unitRows,payable=unitRows.filter(r=>r.charge>0);
  const summary=monthSummary(s,id,today.slice(0,7)),balance=summary.closing;
  const dates=receipts.map(p=>p.date).filter(d=>validDate(d)&&d<=today).sort();
- return {rows,receipts,attended:present.length,chargeable:payable.length,free:present.length-payable.length,paidLessons:payable.filter(r=>r.remaining===0).length,unpaidLessons:payable.filter(r=>r.remaining>0).length,charged:present.reduce((n,r)=>n+r.charge,0),cash,remaining:Math.max(0,balance),credit:Math.max(0,-balance),balance,unallocated:left,frequency:paymentFrequency(st),lastDate:dates.at(-1)??'',sincePayment:dates.length?present.filter(r=>r.date>dates.at(-1)).length:null,adjustment:entries.some(e=>e.kind!=='payment'&&e.kind!=='charge'),legacyCount:st.paymentStart?.previousLessons??0};
+ return {rows,unitRows,receipts,attended:present.length,chargeable:payable.length,free:present.length-payable.length,paidLessons:payable.filter(r=>r.remaining===0).length,unpaidLessons:payable.filter(r=>r.remaining>0).length,charged:present.reduce((n,r)=>n+r.charge,0),cash,remaining:Math.max(0,balance),credit:Math.max(0,-balance),balance,unallocated:left,frequency:paymentFrequency(st),lastDate:dates.at(-1)??'',sincePayment:dates.length?present.filter(r=>r.date>dates.at(-1)).length:null,adjustment:entries.some(e=>e.kind!=='payment'&&e.kind!=='charge'),legacyCount:st.paymentStart?.previousLessons??0};
 }
 export function calendarDays(s,id,month,today=cairoDate()){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Choose a valid month.');
@@ -62,9 +73,9 @@ export function markCalendarDates(s,id,dates,today=cairoDate()){
 // Payment frequency controls grouping of real attended lessons, never changes their charges.
 // Blocks intentionally continue across calendar-month boundaries.
 export function paymentBlocks(s,id,today=cairoDate(),finance=null){
- const f=finance??simpleFinance(s,id,today),present=f.rows.filter(r=>r.status==='present'),out=[];
+ const f=finance??simpleFinance(s,id,today),present=f.unitRows,out=[];
  for(let i=0;i<present.length;i+=f.frequency){
-  const rows=present.slice(i,i+f.frequency),key=rows.map(r=>r.sessionId).join('|');
+  const rows=present.slice(i,i+f.frequency),key=rows.map(r=>r.unitKey).join('|');
   const total=rows.reduce((n,r)=>n+r.charge,0),paid=rows.reduce((n,r)=>n+r.allocated,0),remaining=total-paid;
   const payment=total===0?'Free':remaining===0?'Paid':paid>0?'Part paid':'Unpaid';
   const receipts=f.receipts.filter(p=>Array.isArray(p.blockSessionIds)&&p.blockSessionIds.join('|')===key);
@@ -79,9 +90,9 @@ export function recordBlockPayment(s,id,key,{amount,date},today=cairoDate()){
  if(!block||block.remaining<=0)throw Error('This group has already been paid or has changed. Reopen the table.');
  const v=Number(amount),value=Math.round(v*100);
  if(amount===''||!Number.isFinite(v)||value<=0||Math.abs(v*100-value)>1e-6||value>block.remaining||!validDate(date)||date>today)throw Error('Enter an actual received amount up to the unpaid amount, and a valid payment date.');
- const receipt={id:uid(),studentId:id,kind:'payment',amount:value,date,at:new Date().toISOString(),note:'Payment for lessons '+block.rows[0].date+' – '+block.rows.at(-1).date,blockSessionIds:block.rows.map(r=>r.sessionId)};
+ const receipt={id:uid(),studentId:id,kind:'payment',amount:value,date,at:new Date().toISOString(),note:'Payment for lessons '+block.rows[0].date+' – '+block.rows.at(-1).date,blockSessionIds:block.rows.map(r=>r.unitKey)};
  const items=[];let left=value;
- for(const r of block.rows){const n=Math.min(left,r.remaining);if(n){items.push({id:uid(),studentId:id,sessionId:r.sessionId,paymentId:receipt.id,amount:n});left-=n;}}
+ for(const r of block.rows){const n=Math.min(left,r.remaining);if(n){items.push({id:uid(),studentId:id,sessionId:r.sessionId,unitIndex:r.unitIndex,paymentId:receipt.id,amount:n});left-=n;}}
  if(left)throw Error('Payment exceeds the unpaid group total.');
  s.ledger.push(receipt);(s.paymentAllocations??=[]).push(...items);return receipt;
 }

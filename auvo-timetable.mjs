@@ -1,6 +1,6 @@
-import {vacationPaused} from './auvo-vacation.mjs?v=17';
-import {uid,validateText} from './core.mjs?v=17';
-import {cairoDate,meetingLink,members,markDaily} from './auvo-daily.mjs?v=17';
+import {vacationPaused} from './auvo-vacation.mjs?v=18';
+import {uid,validateText} from './core.mjs?v=18';
+import {cairoDate,meetingLink,members,markDaily} from './auvo-daily.mjs?v=18';
 
 export const weekDays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function date(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error('Choose a valid starting date.');const v=new Date(s+'T12:00:00Z');if(!Number.isFinite(+v)||v.toISOString().slice(0,10)!==s)throw Error('Choose a valid date.');return s;}

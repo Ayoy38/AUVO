@@ -1,7 +1,8 @@
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=17';
-import {uid,validateText} from './core.mjs?v=17';
-import {cairoDate,members,monthSummary} from './auvo-daily.mjs?v=17';
-import {assignedTo} from './auvo-academic.mjs?v=17';
+import {simpleFinance} from './auvo-payments-simple.mjs?v=18';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=18';
+import {uid,validateText} from './core.mjs?v=18';
+import {cairoDate,members,monthSummary,sessionUnits} from './auvo-daily.mjs?v=18';
+import {assignedTo} from './auvo-academic.mjs?v=18';
 
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const allocations=s=>s.paymentAllocations??[];
@@ -17,7 +18,7 @@ export function paymentRows(s,id,month){
   const allocated=allocations(s).filter(x=>x.studentId===id&&x.sessionId===sess.id&&receipts(s,id).some(p=>p.id===x.paymentId)).reduce((n,x)=>n+x.amount,0);
   const remaining=Math.max(0,charge-allocated);
   const payment=status!=='present'||charge<=0?'No charge':remaining===0?'Paid':allocated>0?'Part paid':'Unpaid';
-  return {sessionId:sess.id,date:sess.date,title:sess.title,status,charge,allocated,remaining,payment,free:!!a?.free};
+  return {sessionId:sess.id,units:sessionUnits(sess,a),date:sess.date,title:sess.title,status,charge,allocated,remaining,payment,free:!!a?.free};
  }).sort((a,b)=>b.date.localeCompare(a.date));
 }
 function sessionRow(s,id,sid){
@@ -53,8 +54,8 @@ export function reverseReceipt(s,id,paymentId){
 }
 export function studentFile(s,id,month){
  const st=s.students.find(x=>x.id===id);if(!st)throw Error('Student not found.');
- const rows=paymentRows(s,id,month),p=receiptCredit(s,id);
- return {student:st,month,rows,summary:monthSummary(s,id,month),present:rows.filter(x=>x.status==='present').length,absent:rows.filter(x=>x.status==='absent').length,cancelled:rows.filter(x=>x.status==='cancelled').length,unmarked:rows.filter(x=>x.status==='unmarked'&&x.date<=cairoDate()).length,paidLessons:rows.filter(x=>x.payment==='Paid').length,unpaidLessons:rows.filter(x=>['Unpaid','Part paid'].includes(x.payment)).length,receipts:p,unassigned:p.reduce((n,e)=>n+Math.max(0,e.available),0)};
+ const rows=paymentRows(s,id,month),p=receiptCredit(s,id),units=simpleFinance(s,id).unitRows.filter(x=>x.date.startsWith(month)&&x.charge>0);
+ return {student:st,month,rows,summary:monthSummary(s,id,month),present:rows.filter(x=>x.status==='present').reduce((n,x)=>n+x.units,0),absent:rows.filter(x=>x.status==='absent').reduce((n,x)=>n+x.units,0),cancelled:rows.filter(x=>x.status==='cancelled').length,unmarked:rows.filter(x=>x.status==='unmarked'&&x.date<=cairoDate()).length,paidLessons:units.filter(x=>x.remaining===0).length,unpaidLessons:units.filter(x=>x.remaining>0).length,receipts:p,unassigned:p.reduce((n,e)=>n+Math.max(0,e.available),0)};
 }
 export function teacherTodo(s,today=cairoDate()){
  const active=s.students.filter(x=>x.active!==false);

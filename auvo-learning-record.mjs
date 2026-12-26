@@ -1,4 +1,4 @@
-import {cairoDate,members} from './auvo-daily.mjs?v=17';
+import {cairoDate,members,sessionUnits} from './auvo-daily.mjs?v=18';
 export const validRecordMonth = m => typeof m==='string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const dateOf = a => a?.examDate || a?.dueDate || a?.createdAt?.slice(0,10) || '';
 const numberOrNull = n => typeof n==='number' && Number.isFinite(n) ? n : null;
@@ -22,12 +22,12 @@ export function learningRecord(s,id,month=''){
  }
  const timeline=(s.sessions??[]).filter(x=>x.date<=cairoDate()&&dateMatches(x.date)&&(s.attendance.some(a=>a.studentId===id&&a.sessionId===x.id)||members(s,x).some(p=>p.id===id))).map(x=>{
   const at=s.attendance.find(a=>a.studentId===id&&a.sessionId===x.id),e=x.evaluations?.[id];
-  return {lessonId:x.id,title:x.title,date:x.date,time:x.time??'',attendance:x.status==='cancelled'?'cancelled':at?.status??'unmarked',evaluation:numberOrNull(e?.score),visibility:e?.shared?'released':'private'};
+  return {lessonId:x.id,units:sessionUnits(x,at),title:x.title,date:x.date,time:x.time??'',attendance:x.status==='cancelled'?'cancelled':at?.status??'unmarked',evaluation:numberOrNull(e?.score),visibility:e?.shared?'released':'private'};
  }).sort(sortDate);
  const released=records.filter(r=>r.visibility==='released'&&!r.cancelled);
  const scored=released.filter(r=>r.score!==null&&r.max>0&&r.score>=0&&r.score<=r.max);
  const awards=(s.certificates??[]).filter(c=>c.studentId===id&&!c.revoked&&dateMatches(c.date)).map(c=>({date:c.date,reason:c.reason??'Certificate'}));
- return {student:{id:st.id,name:st.name,group:st.group,grade:st.grade},month,records:records.sort(sortDate),timeline,awards,present:timeline.filter(x=>x.attendance==='present').length,absent:timeline.filter(x=>x.attendance==='absent').length,cancelled:timeline.filter(x=>x.attendance==='cancelled').length,unmarked:timeline.filter(x=>x.attendance==='unmarked').length,average:scored.length?Math.round(scored.reduce((n,r)=>n+r.score/r.max*100,0)/scored.length*10)/10:null,releasedCount:released.length,scoredCount:scored.length};
+ return {student:{id:st.id,name:st.name,group:st.group,grade:st.grade},month,records:records.sort(sortDate),timeline,awards,present:timeline.filter(x=>x.attendance==='present').reduce((n,x)=>n+x.units,0),absent:timeline.filter(x=>x.attendance==='absent').reduce((n,x)=>n+x.units,0),cancelled:timeline.filter(x=>x.attendance==='cancelled').length,unmarked:timeline.filter(x=>x.attendance==='unmarked').length,average:scored.length?Math.round(scored.reduce((n,r)=>n+r.score/r.max*100,0)/scored.length*10)/10:null,releasedCount:released.length,scoredCount:scored.length};
 }
 export function gradeBackup(s){
  const records=[],evaluations=[];

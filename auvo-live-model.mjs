@@ -1,15 +1,15 @@
-import {privateFinanceProjection,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=17';
-import {gradeAttempt,needsWrittenReview,safeQuestion} from './auvo-written.mjs?v=17';
-import {vacationPeriods,vacationPaused} from './auvo-vacation.mjs?v=17';
-import {birthdayValue} from './auvo-birthday.mjs?v=17';
-import {personalAvatarProjection} from './auvo-student-avatar.mjs?v=17';
-import {groupIdentity} from './auvo-group-rewards.mjs?v=17';
-import {materialVisible,safeMaterial} from './auvo-library.mjs?v=17';
-import {certificateProjection} from './auvo-certificates.mjs?v=17';
-import {initialState} from './core.mjs?v=17';
-import {assignedTo,safeAcademic} from './auvo-academic.mjs?v=17';
-import {mistakeItems,homeworkStreak} from './auvo-learning.mjs?v=17';
-import {members} from './auvo-daily.mjs?v=17';
+import {privateFinanceProjection,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=18';
+import {gradeAttempt,needsWrittenReview,safeQuestion} from './auvo-written.mjs?v=18';
+import {vacationPeriods,vacationPaused} from './auvo-vacation.mjs?v=18';
+import {birthdayValue} from './auvo-birthday.mjs?v=18';
+import {personalAvatarProjection} from './auvo-student-avatar.mjs?v=18';
+import {groupIdentity} from './auvo-group-rewards.mjs?v=18';
+import {materialVisible,safeMaterial} from './auvo-library.mjs?v=18';
+import {certificateProjection} from './auvo-certificates.mjs?v=18';
+import {initialState} from './core.mjs?v=18';
+import {assignedTo,safeAcademic} from './auvo-academic.mjs?v=18';
+import {mistakeItems,homeworkStreak} from './auvo-learning.mjs?v=18';
+import {members,sessionUnits} from './auvo-daily.mjs?v=18';
 export function emptyLiveState(){
  const s=initialState();
  return {...s,students:[],sessions:[],attendance:[],ledger:[],questions:[],assignments:[],attempts:[],materials:[],certificates:[],monthlyPlans:[],groupCatalog:[],weeklyTimetable:[],paymentAllocations:[],teacherTodos:[],groupProfiles:[],questionBank:[],termArchives:[],activeTerm:'Term 1',availability:[],bookChecks:{},notes:''};
@@ -29,7 +29,7 @@ export function projectStudent(s,student){
   name:student.name,group:student.group,grade:student.grade,active:student.active!==false,
   assignments,materials:[...s.materials.filter(m=>materialVisible(m,student)).map(safeMaterial),...certificateProjection(s,student.id),...(groupCard?[{kind:'groupIdentity',id:'group-identity',...groupCard}]:[]),...(student.avatar?[{kind:'studentAvatar',id:'student-avatar',avatar:personalAvatarProjection(student)}]:[]),...(student.carriedBookChecks?[{kind:'carriedBookChecks',id:'carried-book-checks',checks:Object.fromEntries(Object.entries(student.carriedBookChecks).filter(([id])=>assignments[id]?.mode==='book'&&assignments[id]?.type==='homework'))}]:[]),...(learning?[learning]:[]),...(finance?[finance]:[]),...(birthdayValue(student.birthday)&&student.active!==false?[{kind:'personalBirthday',id:'personal-birthday',date:birthdayValue(student.birthday)}]:[]),...(vacationPeriods(s).length?[{kind:'vacationPeriods',id:'vacation-periods',periods:vacationPeriods(s)}]:[])],
   results:s.attempts.filter(t=>t.studentId===student.id&&t.published&&!needsWrittenReview(t)&&!t.termArchiveId&&!s.assignments.find(a=>a.id===t.assignmentId)?.termArchiveId).map(t=>({assignmentId:t.assignmentId,title:s.assignments.find(a=>a.id===t.assignmentId)?.title??'Assignment',score:t.score,max:t.max,published:true,...(typeof t.feedback==='string'?{feedback:t.feedback}:{}),...(Number.isFinite(t.submittedAt)?{submittedAt:t.submittedAt}:{})})),
-  attendance:s.sessions.filter(sess=>!sess.termArchiveId&&(members(s,sess).some(m=>m.id===student.id)||s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id))).map(sess=>({sessionId:sess.id,title:sess.title,date:sess.date,time:sess.time,duration:sess.duration,status:vacationPaused(s,sess)?'vacation':sess.status==='cancelled'?'cancelled':(s.attendance.find(a=>a.studentId===student.id&&a.sessionId===sess.id)?.status??'scheduled'),meetingUrl:!vacationPaused(s,sess)&&sess.shareLink&&sess.status!=='cancelled'?sess.meetingUrl??'':'',...(sess.shareSummary&&sess.status!=='cancelled'&&sess.lessonSummary?{summary:sess.lessonSummary}:{}),...(sess.status!=='cancelled'&&sess.evaluations?.[student.id]?.shared&&s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id&&a.status==='present')?{evaluation:sess.evaluations[student.id].score}:{})}))
+  attendance:s.sessions.filter(sess=>!sess.termArchiveId&&(members(s,sess).some(m=>m.id===student.id)||s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id))).map(sess=>({sessionId:sess.id,title:sess.title,date:sess.date,time:sess.time,duration:sess.duration,units:sessionUnits(sess,s.attendance.find(a=>a.studentId===student.id&&a.sessionId===sess.id)),status:vacationPaused(s,sess)?'vacation':sess.status==='cancelled'?'cancelled':(s.attendance.find(a=>a.studentId===student.id&&a.sessionId===sess.id)?.status??'scheduled'),meetingUrl:!vacationPaused(s,sess)&&sess.shareLink&&sess.status!=='cancelled'?sess.meetingUrl??'':'',...(sess.shareSummary&&sess.status!=='cancelled'&&sess.lessonSummary?{summary:sess.lessonSummary}:{}),...(sess.status!=='cancelled'&&sess.evaluations?.[student.id]?.shared&&s.attendance.some(a=>a.studentId===student.id&&a.sessionId===sess.id&&a.status==='present')?{evaluation:sess.evaluations[student.id].score}:{})}))
  };
 }
 export function validateSubmission(s,studentId,assignmentId,answers,{includeCancelled=false}={}){
@@ -56,7 +56,7 @@ export function projectedState(studentId,view,submissions){
   if(!prior){prior={id:r.assignmentId,studentId,assignmentId:r.assignmentId};s.attempts.push(prior)}
   Object.assign(prior,{score:r.score,max:r.max,published:true,feedback:r.feedback??'',...(Number.isFinite(r.submittedAt)?{submittedAt:r.submittedAt}:{})});
  }
- s.attendance=view.attendance.filter(a=>a.status!=='scheduled'&&a.status!=='vacation').map(a=>({sessionId:a.sessionId,studentId,status:a.status}));s.sessions=view.attendance.map(a=>({id:a.sessionId,title:a.title,date:a.date,time:a.time??'',duration:a.duration??0,status:a.status,meetingUrl:a.meetingUrl??'',summary:a.summary??'',evaluation:a.evaluation??null}));
+ s.attendance=view.attendance.filter(a=>a.status!=='scheduled'&&a.status!=='vacation').map(a=>({sessionId:a.sessionId,studentId,status:a.status}));s.sessions=view.attendance.map(a=>({id:a.sessionId,title:a.title,date:a.date,time:a.time??'',duration:a.duration??0,lessonUnits:a.units===2?2:1,status:a.status,meetingUrl:a.meetingUrl??'',summary:a.summary??'',evaluation:a.evaluation??null}));
  return s;
 }
 export function studentAlias(code){

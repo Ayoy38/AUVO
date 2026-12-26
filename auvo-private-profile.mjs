@@ -1,7 +1,7 @@
 // Personal student preferences are private to the owning student and teacher.
 // They never replace the teacher's official learner identity or avatar record.
-import {studentAvatars} from './auvo-student-avatar.mjs?v=17';
-import {simpleFinance,paymentBlocks} from './auvo-payments-simple.mjs?v=17';
+import {studentAvatars} from './auvo-student-avatar.mjs?v=18';
+import {simpleFinance,paymentBlocks} from './auvo-payments-simple.mjs?v=18';
 export const EMPTY_PROFILE=Object.freeze({displayName:'',avatarChoice:'',photo:''});
 export const PROFILE_PHOTO_MAX=12000;
 const choices=new Set(['','custom',...studentAvatars.map(([id])=>id)]);
@@ -28,7 +28,7 @@ export function privateFinanceProjection(s,student,today){
  const f=simpleFinance(s,student.id,today);
  const blocks=paymentBlocks(s,student.id,today,f).map(b=>({
    index:b.index,target:b.target,complete:b.complete,payment:b.payment,total:b.total,paid:b.paid,remaining:b.remaining,
-   rows:b.rows.map(r=>({date:r.date,time:r.time??'',payment:r.payment,charge:r.charge,allocated:r.allocated,remaining:r.remaining}))
+   rows:b.rows.map(r=>({date:r.date,time:r.time??'',units:r.units,unitIndex:r.unitIndex,payment:r.payment,charge:r.charge,allocated:r.allocated,remaining:r.remaining}))
  }));
  return {kind:'privateFinance',id:'private-finance',frequency:f.frequency,attended:f.attended,paidLessons:f.paidLessons,unpaidLessons:f.unpaidLessons,charged:f.charged,cash:f.cash,remaining:f.remaining,credit:f.credit,balance:f.balance,blocks};
 }

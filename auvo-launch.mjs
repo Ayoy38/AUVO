@@ -1,4 +1,4 @@
-import {onVacation} from './auvo-vacation.mjs?v=17';
+import {onVacation} from './auvo-vacation.mjs?v=18';
 // Private, device-local reminder state stores only IDs and a day, never titles or results.
 const DAY=86400000;
 export function dueReminders(s,studentId,today){
