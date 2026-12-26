@@ -1,7 +1,7 @@
-import {safeQuestion,validatedTotalMarks} from './auvo-written.mjs?v=18';
-import {selectedAudience,audienceOptions,groupNames} from './auvo-groups.mjs?v=18';
-import {timedWindow} from './auvo-timed.mjs?v=18';
-import {uid,validateText,publishAssignment} from './core.mjs?v=18';
+import {safeQuestion,validatedTotalMarks} from './auvo-written.mjs?v=22';
+import {selectedAudience,audienceOptions,groupNames} from './auvo-groups.mjs?v=22';
+import {timedWindow} from './auvo-timed.mjs?v=22';
+import {uid,validateText,publishAssignment} from './core.mjs?v=22';
 const dateOk=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const optional=(v,max)=>{v=String(v??'').trim();if(v.length>max)throw Error('Text is too long.');return v};
 export function academicMembers(s,target,excludedIds=[]){return selectedAudience(s,target,excludedIds)}
@@ -24,13 +24,13 @@ export function examAudience(s,d){
  return list;
 }
 export function targetInfo(s,target,excludedIds=[]){
- if(typeof target==='string'){const list=academicMembers(s,target,excludedIds);return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:target.startsWith('student:')?list[0].name:list[0].group};}
+ if(typeof target==='string'){const list=academicMembers(s,target,excludedIds);return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:target.startsWith('student:')?list[0].name:list[0].group,audienceGroups:target.startsWith('group:')?[target.slice(6)]:[]};}
  const d=target,list=examAudience(s,d);
  if(!multiAudience(d))return targetInfo(s,d.target||'group:'+d.group,d.excludedIds??[]);
  const groups=[...new Set(d.groupTargets??[])].filter(g=>list.some(st=>st.group===g));
  const extras=list.filter(st=>!groups.includes(st.group));
  const label=[...groups,...(extras.length===1?[extras[0].name]:extras.length?[extras.length+' individual learners']:[])].join(' + ');
- return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:label};
+ return {memberIds:list.map(st=>st.id),group:list[0].group,targetLabel:label,audienceGroups:groups};
 }
 export function createBookHomework(s,d){
  const info=targetInfo(s,d.target,d.excludedIds??[]),title=validateText(d.title),book=validateText(d.book),chapter=optional(d.chapter,160),pages=validateText(d.pages,100),instructions=optional(d.instructions,2000);

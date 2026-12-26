@@ -1,6 +1,7 @@
-import {vacationPaused} from './auvo-vacation.mjs?v=18';
-import {uid,validateText} from './core.mjs?v=18';
-import {cairoDate,meetingLink,members,markDaily} from './auvo-daily.mjs?v=18';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
+import {vacationPaused} from './auvo-vacation.mjs?v=22';
+import {uid,validateText} from './core.mjs?v=22';
+import {cairoDate,meetingLink,members,markDaily} from './auvo-daily.mjs?v=22';
 
 export const weekDays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function date(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error('Choose a valid starting date.');const v=new Date(s+'T12:00:00Z');if(!Number.isFinite(+v)||v.toISOString().slice(0,10)!==s)throw Error('Choose a valid date.');return s;}
@@ -9,7 +10,7 @@ export function dayOf(s){return new Date(date(s)+'T12:00:00Z').getUTCDay();}
 const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const overlap=(a,b)=>min(a.time)<min(b.time)+b.duration&&min(b.time)<min(a.time)+a.duration;
 const slots=s=>s.weeklyTimetable??[];
-const roster=(s,target)=>target.startsWith('group:')?s.students.filter(st=>st.active!==false&&st.group===target.slice(6)):target.startsWith('student:')?s.students.filter(st=>st.active!==false&&st.id===target.slice(8)):[];
+const roster=(s,target)=>target.startsWith('group:')?s.students.filter(st=>st.active!==false&&!isPreviewStudent(st)&&st.group===target.slice(6)):target.startsWith('student:')?s.students.filter(st=>st.active!==false&&!isPreviewStudent(st)&&st.id===target.slice(8)):[];
 export function slotLabel(s,slot){return slot.target.startsWith('group:')?slot.target.slice(6):s.students.find(st=>st.id===slot.target.slice(8))?.name??'Archived student';}
 const targetMatches=(sess,slot)=>slot.target.startsWith('group:')?sess.scope!=='individual'&&sess.group===slot.target.slice(6):sess.scope==='individual'&&sess.studentId===slot.target.slice(8);
 function protectedSession(s,sess){return s.attendance.some(a=>a.sessionId===sess.id)||s.ledger.some(a=>a.sessionId===sess.id)||sess.status==='cancelled'||Boolean(sess.lessonSummary||sess.nextLesson||sess.lessonPrivate);}

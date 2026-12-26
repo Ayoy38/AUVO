@@ -12,7 +12,7 @@ const types=[
 const tidy=x=>x.trim().replace(/^\s*#{1,6}\s+/,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/__([^_]+)__/g,'$1').replace(/^[-•]\s+(?=(?:[A-Fa-f][.)]|\([A-Fa-f]\)|(?:correct |model )?answer\b))/i,'').trim();
 const normalized=x=>x.trim().replace(/[.?!)]+$/,'').toLowerCase().replace(/\s+/g,' ').trim();
 const isWritten=t=>!['tf','mcq',null,undefined].includes(t);
-function classifyHeader(s){let h=s.replace(/^\s*\[|\]\s*$/g,'').replace(/\s*\(\s*\d+\s*(?:marks?|points?)\s*\)\s*[:.]?$/i,'').trim();for(const [t,re] of types)if(re.test(h))return t;return null;}
+function classifyHeader(s){let h=s.replace(/^\s*(?:section|part)\s+(?:[A-Z]|\d+|one|two|three|four|five)\s*[:.\-–—]\s*/i,'').replace(/^\s*\[|\]\s*$/g,'').replace(/\s*\(\s*\d+\s*(?:marks?|points?)\s*\)\s*[:.]?$/i,'').trim();for(const [t,re] of types)if(re.test(h))return t;return null;}
 function tagged(s){
  const m=s.match(/^\s*\[([^\]]+)\]\s*[:–—-]?\s*(.*)$/);
  if(m){const type=classifyHeader(m[1]);if(type)return {type,text:m[2]};}
@@ -59,7 +59,7 @@ export function parseMixedQuestions(raw){
  if(raw.length>100000)throw Error('Question text is too large. Import up to 100,000 characters at a time.');
  const questions=[];
  let section=null,cur=null,pendingHeader='',unresolved=[];
- const start=(text,type=section)=>({type,text:[text],options:[],labels:[],answer:[],warnings:[],answerMode:false});
+ const start=(text,type=section)=>({type,text:[text],options:[],labels:[],answer:[],warnings:[],answerMode:false,marks:null});
  const flush=()=>{
   if(!cur)return;
   const q=cur;cur=null;
@@ -73,9 +73,9 @@ export function parseMixedQuestions(raw){
   if(!type){const inferred=inferWritten(text);if(q.options.length)type='mcq';else if(['true','false'].includes(normalized(answer)))type='tf';else if(inferred)type=inferred;}
   const warnings=[...q.warnings];
   if(unresolved.length){warnings.unshift(...unresolved);unresolved=[];}
-  let out={id:uid(),text,options:[],answer:null,verified:false};
+  let out={id:uid(),text,options:[],answer:null,verified:false,...(q.marks!=null?{marks:q.marks}:{})};
   if(isWritten(type)){
-   out={...out,kind:'written',format:type,marks:1,modelAnswer:answer};
+   out={...out,kind:'written',format:type,marks:q.marks??1,modelAnswer:answer};
    if(!answer)warnings.push('Missing model answer.');
    if(q.options.length){warnings.push('Extra choice lines were retained in the question.');out.text+='\n'+q.options.map((x,i)=>q.labels[i]+') '+x).join('\n');}
   }else{
@@ -109,6 +109,7 @@ export function parseMixedQuestions(raw){
   let line=tidy(rawLine);if(!line||/^[-*_]{3,}$/.test(line))continue;
   // Remove simple markdown around a structural label, not formatting within content.
   line=line.replace(/^\*\*([^*]+)\*\*\s*:?\s*/, '$1 ');
+  const mark=line.match(/^(?:marks?|points?)\s*[:=]\s*(\d+)\s*$/i);if(mark&&cur){const n=Number(mark[1]);if(n>=1&&n<=10)cur.marks=n;else cur.warnings.push('Marks must be 1–10.');continue;}
   const qline=questionLine(line);let content=qline?qline.text:line;
   const head=classifyHeader(content);
   if(head){flush();if(pendingHeader)unresolved.push('Section without questions: '+pendingHeader);section=head;pendingHeader=content;continue;}

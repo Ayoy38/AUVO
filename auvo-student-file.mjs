@@ -1,8 +1,9 @@
-import {simpleFinance} from './auvo-payments-simple.mjs?v=18';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=18';
-import {uid,validateText} from './core.mjs?v=18';
-import {cairoDate,members,monthSummary,sessionUnits} from './auvo-daily.mjs?v=18';
-import {assignedTo} from './auvo-academic.mjs?v=18';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
+import {simpleFinance} from './auvo-payments-simple.mjs?v=22';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=22';
+import {uid,validateText} from './core.mjs?v=22';
+import {cairoDate,members,monthSummary,sessionUnits} from './auvo-daily.mjs?v=22';
+import {assignedTo} from './auvo-academic.mjs?v=22';
 
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const allocations=s=>s.paymentAllocations??[];
@@ -58,10 +59,10 @@ export function studentFile(s,id,month){
  return {student:st,month,rows,summary:monthSummary(s,id,month),present:rows.filter(x=>x.status==='present').reduce((n,x)=>n+x.units,0),absent:rows.filter(x=>x.status==='absent').reduce((n,x)=>n+x.units,0),cancelled:rows.filter(x=>x.status==='cancelled').length,unmarked:rows.filter(x=>x.status==='unmarked'&&x.date<=cairoDate()).length,paidLessons:units.filter(x=>x.remaining===0).length,unpaidLessons:units.filter(x=>x.remaining>0).length,receipts:p,unassigned:p.reduce((n,e)=>n+Math.max(0,e.available),0)};
 }
 export function teacherTodo(s,today=cairoDate()){
- const active=s.students.filter(x=>x.active!==false);
- const unmarked=onVacation(s,today)?[]:s.sessions.filter(x=>!vacationPaused(s,x)&&x.status!=='cancelled'&&!x.termArchiveId&&x.date<=today&&members(s,x).some(st=>!s.attendance.some(a=>a.sessionId===x.id&&a.studentId===st.id)));
+ const active=s.students.filter(x=>x.active!==false&&!isPreviewStudent(x));
+ const unmarked=onVacation(s,today)?[]:s.sessions.filter(x=>!x.checklistSkipped?.attendance&&!vacationPaused(s,x)&&x.status!=='cancelled'&&!x.termArchiveId&&x.date<=today&&members(s,x).some(st=>!s.attendance.some(a=>a.sessionId===x.id&&a.studentId===st.id)));
  const books=onVacation(s,today)?0:s.assignments.filter(a=>a.published&&!a.cancelled&&a.mode==='book'&&a.dueDate&&a.dueDate<=today).reduce((n,a)=>n+active.filter(st=>assignedTo(a,st)&&!a.reviews?.[st.id]?.released).length,0);
- return {today:unmarked.filter(x=>x.date===today).length,past:unmarked.filter(x=>x.date<today).length,books,results:onVacation(s,today)?0:s.attempts.filter(x=>!x.published&&!x.termArchiveId).length,receivable:active.filter(st=>monthSummary(s,st.id,today.slice(0,7)).closing>0).length,tasks:(s.teacherTodos??[]).filter(x=>!x.done)};
+ return {today:unmarked.filter(x=>x.date===today).length,past:unmarked.filter(x=>x.date<today).length,books,results:onVacation(s,today)?0:s.attempts.filter(x=>!x.published&&!x.termArchiveId&&!isPreviewStudent(s.students.find(st=>st.id===x.studentId))).length,receivable:active.filter(st=>monthSummary(s,st.id,today.slice(0,7)).closing>0).length,tasks:(s.teacherTodos??[]).filter(x=>!x.done)};
 }
 export function addTodo(s,text,due=''){
  if(due){const dt=new Date(due+'T12:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(due)||!Number.isFinite(+dt)||dt.toISOString().slice(0,10)!==due)throw Error('Choose a valid due date.');}

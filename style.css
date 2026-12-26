@@ -298,3 +298,26 @@ body[data-appearance=light] .launch-glow.homework,body[data-appearance=light] .h
 @media(prefers-reduced-motion:reduce){.launch-glow,.homework-glow,.exam-glow{animation:none!important}}
 .lesson-date.unit-date{font-family:inherit;cursor:pointer}.lesson-date.unit-date:hover,.lesson-date.unit-date:focus-visible{border-color:#8c68b0;outline:2px solid #9f7ac8;outline-offset:1px}.lesson-date.unit-date b{font-size:.7rem;border-radius:5px;padding:2px 3px;background:#ffecc2;color:#6e4c18}
 .lesson-date.unit-date{flex-wrap:wrap;max-width:100%;white-space:normal}.pay-day.present:not(:disabled){cursor:pointer}
+
+/* Private teacher onboarding status: independent of tuition balances. */
+.history-filters{margin:12px 0 5px;gap:8px;flex-wrap:wrap}
+.history-avatar-wrap{position:relative;display:inline-flex}.history-dot{position:absolute;right:-3px;bottom:-3px;width:15px;height:15px;display:block;border:2px solid #fff;border-radius:100%;background:#df6071;box-shadow:0 0 8px #e45e75}
+.history-complete .history-dot{background:#38b46f;box-shadow:0 0 10px #50ca87}
+.finance-person.history-pending{border:2px solid #e39ba3;box-shadow:0 0 10px #e7788457,inset 0 0 10px #eaa2aa36}
+.finance-person.history-complete{border:2px solid #79c995;box-shadow:0 0 12px #54c77b6b,inset 0 0 10px #99e5b53a}
+.history-label{font-size:.73rem;font-weight:700}.history-complete .history-label{color:#237744}.history-pending .history-label{color:#b34454}
+body[data-appearance=original] .history-complete .history-label{color:#b2f8c9}body[data-appearance=original] .history-pending .history-label{color:#ffc5ca}
+.history-setup{border:1px solid var(--edge);border-radius:16px;padding:12px;margin:10px 0 16px}.history-setup.history-complete{border-color:#71c68c}.history-setup.history-pending{border-color:#dc909c}.history-status{display:inline-flex;align-items:center;gap:6px;font-weight:bold;font-size:.92rem}.history-status i{width:11px;height:11px;border-radius:50%;background:#df6071;box-shadow:0 0 7px #e45e75}.history-complete .history-status i{background:#38b46f;box-shadow:0 0 8px #50ca87}
+.pay-day.pending{border-style:dashed}.pay-day.absent,.attendance-cycle.absent,.attendance-absent{background:#ffe1e3!important;color:#9b283d!important;border-color:#da7887!important}
+.pay-day.cancelled,.attendance-cycle.cancelled,.attendance-cancelled{background:#e3e3e8!important;color:#61616b!important;border-color:#a7a7b2!important}
+.attendance-cycle.present{background:#d7f4df;color:#185c39;border-color:#70b988}.attendance-cycle.pending{border:2px dashed}.calendar-legend{flex-wrap:wrap}.session-save-row{padding:8px 0;flex-wrap:wrap}
+
+/* Assessment choice editor: do not let the shared .card .btn width:100% steal the field. */
+.exam-builder .option-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:end;width:100%;margin:0 0 12px;min-width:0}
+.exam-builder .option-editor.has-remove{grid-template-columns:minmax(0,1fr) 46px}
+.exam-builder .option-editor>label{display:grid;gap:6px;width:100%;min-width:0;max-width:100%;flex:none;white-space:normal;overflow-wrap:normal}
+.exam-builder .option-editor textarea{display:block;width:100%;min-width:0;max-width:100%;min-height:62px;font-size:16px;line-height:1.45;resize:vertical;white-space:pre-wrap;overflow-wrap:break-word}
+.exam-builder .option-editor>.option-remove{display:flex;align-items:center;justify-content:center;align-self:end;width:46px!important;min-width:46px;max-width:46px;height:46px;min-height:46px;flex:0 0 46px;padding:0;margin:0;border-radius:12px;font-size:1.35rem;line-height:1}
+.exam-builder .draft-question>.row.between>.btn{width:auto;max-width:100%;flex:0 0 auto;margin:0}
+.exam-builder .draft-question>.row.between>strong{min-width:0}
+@media(max-width:380px){.exam-builder .option-editor.has-remove{grid-template-columns:minmax(0,1fr) 44px;gap:6px}.exam-builder .option-editor>.option-remove{width:44px!important;min-width:44px;max-width:44px;height:44px;min-height:44px}}

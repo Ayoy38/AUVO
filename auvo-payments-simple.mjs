@@ -1,25 +1,26 @@
-import {uid} from './core.mjs?v=18';
-import {cairoDate,members,markDaily,monthSummary,sessionUnits} from './auvo-daily.mjs?v=18';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=18';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
+import {uid} from './core.mjs?v=22';
+import {cairoDate,members,markDaily,monthSummary,sessionUnits} from './auvo-daily.mjs?v=22';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=22';
 const student=(s,id)=>{const st=s.students.find(x=>x.id===id&&!x.replacedBy);if(!st)throw Error('Student not found.');return st};
 export const paymentFrequency=st=>[1,2,8].includes(st?.paymentEvery)?st.paymentEvery:8;
 export function setPaymentFrequency(s,id,value){const n=Number(value);if(![1,2,8].includes(n))throw Error('Choose 1, 2 or 8 lessons.');student(s,id).paymentEvery=n;return n;}
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
 export function lessonRows(s,id,today=cairoDate()){
- const st=student(s,id);
+ const st=student(s,id);if(isPreviewStudent(st))return [];
  const attendance=new Map(s.attendance.filter(a=>a.studentId===id).map(a=>[a.sessionId,a]));
  const charges=new Map();for(const e of s.ledger)if(e.studentId===id&&e.kind==='charge')charges.set(e.sessionId,(charges.get(e.sessionId)??0)+e.amount);
  return s.sessions.filter(x=>x.date<=today&&(attendance.has(x.id)||(Array.isArray(x.memberIds)?x.memberIds.includes(id):x.group===st.group))).sort((a,b)=>(a.date+(a.time||'')+a.id).localeCompare(b.date+(b.time||'')+b.id)).map(sess=>{
   const a=attendance.get(sess.id);
   const status=sess.status==='cancelled'?'cancelled':vacationPaused(s,sess)?'vacation':a?.status??'unmarked';
   const charge=Math.max(0,charges.get(sess.id)??0);
-  return {sessionId:sess.id,units:sessionUnits(sess,a),date:sess.date,time:sess.historical?'':sess.time,title:sess.title,status,charge:status==='present'?charge:0,allocated:0,remaining:status==='present'?charge:0,historical:!!sess.historical};
+  return {sessionId:sess.id,units:sessionUnits(sess,a),date:sess.date,time:sess.historical?'':sess.time,title:sess.title,status,charge:status==='present'?charge:0,allocated:0,remaining:status==='present'?charge:0,historical:!!sess.historical,sessionCancelled:sess.status==='cancelled'};
  });
 }
 // All real, active receipts are applied oldest first after respecting explicit per-lesson assignments.
 // This is a read-only display; existing ledger entries and allocations never change on viewing.
 export function simpleFinance(s,id,today=cairoDate()){
- const st=student(s,id),rows=lessonRows(s,id,today),entries=s.ledger.filter(e=>e.studentId===id);
+ const st=student(s,id),rows=lessonRows(s,id,today),entries=isPreviewStudent(st)?[]:s.ledger.filter(e=>e.studentId===id);
  const receipts=entries.filter(e=>e.kind==='payment'&&e.amount>0&&(!validDate(e.date)||e.date<=today)&&!entries.some(r=>r.kind==='payment'&&r.reversalOf===e.id));
  const cash=receipts.reduce((n,p)=>n+p.amount,0),caps=new Map(receipts.map(p=>[p.id,p.amount])),unitRows=[],bySession=new Map();
  // Split only billing units, never actual attendance dates or session records.
@@ -51,23 +52,27 @@ export function calendarDays(s,id,month,today=cairoDate()){
 }
 // Only explicitly selected days are recorded. Reuse existing sessions, never bill a scheduled date twice.
 // A date with no existing lesson is a past attendance-only entry, not a fake scheduled class.
-export function markCalendarDates(s,id,dates,today=cairoDate()){
- const st=student(s,id),unique=[...new Set(dates)],plan=[];
- for(const date of unique){
-  if(!validDate(date)||date>today||onVacation(s,date))throw Error('Select past or current lesson dates outside vacation.');
-  const rows=lessonRows(s,id,today).filter(r=>r.date===date);
-  if(rows.some(r=>r.status==='present'))continue;
-  if(rows.length>1)throw Error('Multiple lessons on '+date+'. Mark the specific lesson in the list.');
-  if(rows.length&&['cancelled','vacation'].includes(rows[0].status))throw Error('Restore the cancelled or paused lesson first.');
-  if(rows.length)plan.push({date,sid:rows[0].sessionId});
-  else plan.push({date,sid:null});
+export const attendanceCycle=status=>status==='present'?'absent':status==='absent'?'cancelled':'present';
+export function markCalendarStatuses(s,id,entries,today=cairoDate()){
+ const st=student(s,id);if(isPreviewStudent(st))throw Error('Test accounts are excluded from attendance.');
+ const unique=new Map(entries),all=lessonRows(s,id,today),plan=[];
+ for(const [date,status] of unique){
+  if(!['present','absent','cancelled'].includes(status)||!validDate(date)||date>today||onVacation(s,date))throw Error('Select actual past or current lesson dates outside vacation.');
+  const rows=all.filter(r=>r.date===date);
+  if(rows.length>1)throw Error('Multiple lessons on '+date+'. Mark each lesson separately.');
+  if(rows[0]?.sessionCancelled||rows[0]?.status==='vacation')throw Error('Restore the cancelled or paused lesson first.');
+  if(rows[0]?.status===status)continue;
+  plan.push({date,status,sid:rows[0]?.sessionId??null});
  }
  for(const p of plan){
   let sid=p.sid;
   if(!sid){sid=uid();s.sessions.push({id:sid,title:'Past lesson',group:st.group,scope:'individual',studentId:id,memberIds:[id],date:p.date,time:'',duration:0,status:'planned',meetingUrl:'',shareLink:false,historical:true});}
-  markDaily(s,sid,id,'present');
+  markDaily(s,sid,id,p.status);
  }
  return plan.length;
+}
+export function markCalendarDates(s,id,dates,today=cairoDate()){
+ return markCalendarStatuses(s,id,dates.map(date=>[date,'present']),today);
 }
 
 // Payment frequency controls grouping of real attended lessons, never changes their charges.

@@ -1,4 +1,5 @@
-import {cairoDate,members,sessionUnits} from './auvo-daily.mjs?v=18';
+import {realStudents,isPreviewStudentId} from './auvo-preview-account.mjs?v=22';
+import {cairoDate,members,sessionUnits} from './auvo-daily.mjs?v=22';
 export const validRecordMonth = m => typeof m==='string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const dateOf = a => a?.examDate || a?.dueDate || a?.createdAt?.slice(0,10) || '';
 const numberOrNull = n => typeof n==='number' && Number.isFinite(n) ? n : null;
@@ -31,7 +32,7 @@ export function learningRecord(s,id,month=''){
 }
 export function gradeBackup(s){
  const records=[],evaluations=[];
- for(const st of s.students.filter(v=>!v.replacedBy)){
+ for(const st of realStudents(s)){
   const rec=learningRecord(s,st.id),identity={studentId:st.id,studentName:st.name,group:st.group};
   for(const r of rec.records)records.push({...identity,...r});
   for(const x of rec.timeline.filter(x=>x.evaluation!==null))evaluations.push({...identity,...x});
@@ -46,6 +47,7 @@ export function gradeBackupCsv(s){
  return '\uFEFF'+[header,...rows].map(row=>row.map(csvValue).join(',')).join('\r\n');
 }
 export function monthlyAchievement(s,id,month){
+ if(isPreviewStudentId(s,id))throw Error('Test accounts are excluded from reports.');
  if(!validRecordMonth(month))throw Error('Choose a valid month.');
  const r=learningRecord(s,id,month);
  // Strict allowlist: absolutely no draft/private evaluation, payment, credential or other learner data.

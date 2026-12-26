@@ -1,9 +1,10 @@
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=18';
-import {uid} from './core.mjs?v=18';
-import {cairoDate,members} from './auvo-daily.mjs?v=18';
-import {dayOf,addDays} from './auvo-timetable.mjs?v=18';
-import {assignedTo,examAudience} from './auvo-academic.mjs?v=18';
-import {selectedAudience} from './auvo-groups.mjs?v=18';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=22';
+import {uid} from './core.mjs?v=22';
+import {cairoDate,members} from './auvo-daily.mjs?v=22';
+import {dayOf,addDays} from './auvo-timetable.mjs?v=22';
+import {assignedTo,examAudience} from './auvo-academic.mjs?v=22';
+import {selectedAudience} from './auvo-groups.mjs?v=22';
 const validTime=t=>typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -34,7 +35,7 @@ export function readiness(s,sess){
  const match=a=>a.published&&!a.cancelled&&covers(s,a,sess);
  const exam=s.assignments.some(a=>match(a)&&a.type==='quiz'&&(a.sessionId===sess.id||a.examDate===sess.date));
  const homework=s.assignments.some(a=>match(a)&&a.type==='homework'&&(a.sessionId===sess.id||String(a.createdAt??'').slice(0,10)===sess.date));
- return {exam:exam||!!sess.skipExam,homework:homework||!!sess.skipHomework,examSkipped:!!sess.skipExam,homeworkSkipped:!!sess.skipHomework};
+ return {exam:exam||!!sess.skipExam||!!sess.checklistSkipped?.exam,homework:homework||!!sess.skipHomework||!!sess.checklistSkipped?.homework,examSkipped:!!sess.skipExam,homeworkSkipped:!!sess.skipHomework};
 }
 export function prepAlerts(s,today=cairoDate()){
  if(onVacation(s,today))return [];
@@ -55,7 +56,7 @@ export function saveSessionEvaluations(s,id,values,shareIds=[],today=cairoDate()
 export function bookReviewAlerts(s,today=cairoDate()){
  if(onVacation(s,today))return [];
  const rows=[];for(const a of s.assignments.filter(a=>a.published&&a.mode==='book'&&!a.cancelled)){
-  for(const st of s.students.filter(st=>st.active!==false&&assignedTo(a,st))){
+  for(const st of s.students.filter(st=>st.active!==false&&!isPreviewStudent(st)&&assignedTo(a,st))){
    const check=s.bookChecks?.[st.id]?.[a.id],uploaded=!!s.paperSubmissions?.[st.id]?.[a.id],r=a.reviews?.[st.id],draft=r?.draft,released=r?.released;
    if((uploaded||check?.completed||(a.type==='quiz'?a.examDate:a.dueDate)<=today)&&(!draft||draft.status==='not-recorded'||!released||JSON.stringify(draft)!==JSON.stringify(released)||(['complete','incomplete','late'].includes(draft.status)&&draft.score===null&&!draft.noScore)))rows.push({assignmentId:a.id,studentId:st.id,student:st.name,title:a.title,completed:!!check?.completed,uploaded,due:a.type==='quiz'?a.examDate:a.dueDate});
   }
@@ -94,10 +95,20 @@ export function lessonChecklist(s,sess,now=Date.now()){
   {key:'attendance',label:'Mark attendance',done:attendanceMissing.length===0,due:start,detail:attendanceMissing.length+' unmarked'},
   {key:'evaluation',label:'Evaluate each present student (0–100%)',done:attendanceMissing.length===0&&evaluationMissing.length===0,due:end,detail:evaluationMissing.length+' evaluation(s) missing'+(attendanceMissing.length?' · attendance incomplete':'')},
   {key:'homework',label:'Assign homework after lesson',done:homework,due:end,detail:homework?'Assigned':'Homework not assigned'}
- ].map(x=>({...x,urgent:!x.done&&current>=x.due}));
+ ].map(x=>{const skipped=!x.done&&(!!sess.checklistSkipped?.[x.key]||(x.key==='exam'&&!!sess.skipExam)||(x.key==='homework'&&!!sess.skipHomework));return {...x,skipped,done:x.done||skipped,detail:skipped?'Skipped by teacher':x.detail,urgent:!x.done&&!skipped&&current>=x.due};});
  return {sess,items,urgent:items.filter(x=>x.urgent).length,done:items.filter(x=>x.done).length,phase:current<start?'Before lesson':current<end?'In progress':'Lesson ended',start,end,show:current>=start-36*3600000};
 }
 export function checklistAlerts(s,now=Date.now()){
  if(onVacation(s,cairoDate(new Date(now))))return [];
  const cutoff=addDays(cairoDate(new Date(now)),2);return s.sessions.filter(sess=>sess.date<=cutoff).map(sess=>lessonChecklist(s,sess,now)).filter(x=>x&&x.show&&x.done<4).sort((a,b)=>Number(b.urgent>0)-Number(a.urgent>0)||b.urgent-a.urgent||a.start-b.start);
+}
+
+export function setChecklistSkip(s,sid,key,skip=true,now=Date.now()){
+ const sess=s.sessions.find(x=>x.id===sid&&x.status!=='cancelled'&&!x.historical);if(!sess)throw Error('Lesson unavailable.');
+ const check=lessonChecklist(s,sess,now);if(!check)throw Error('No checklist here.');
+ const allowed=['exam','attendance','evaluation','homework'];if(key!=='all'&&!allowed.includes(key))throw Error('Unknown checklist task.');
+ const flags={...(sess.checklistSkipped??{})};
+ if(key==='all'){for(const item of check.items)if(!item.done)flags[item.key]=true;}
+ else if(skip)flags[key]=true;else {delete flags[key];if(key==='exam')sess.skipExam=false;if(key==='homework')sess.skipHomework=false;}
+ sess.checklistSkipped=flags;return sess;
 }

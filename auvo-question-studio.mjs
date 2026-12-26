@@ -1,5 +1,6 @@
-import {writtenTypes,validQuestion} from './auvo-written.mjs?v=18';
-import {uid} from './core.mjs?v=18';
+import {parseMixedQuestions} from './auvo-mixed-import.mjs?v=22';
+import {writtenTypes,validQuestion} from './auvo-written.mjs?v=22';
+import {uid} from './core.mjs?v=22';
 export const AI_SOURCE_LIMIT=35000;
 export const AI_FILE_LIMIT=8*1024*1024;
 export const freshAI=()=>({mode:'generate',type:'mixed',count:'10',level:'Grade 6',difficulty:'mixed',language:'English',topic:'',source:'',attach:false,consent:false,prompt:'',response:''});
@@ -18,28 +19,124 @@ export function makeQuestionPrompt(d){
  'Level: '+(level||'school learners')+'; difficulty: '+difficulty+'; language: '+language+'.'+(mode==='extract'?' Preserve original language when extracting.':''),
  topic?'Topic: '+topic:'',
  d.attach?'I will attach the educational source file separately in this chat. Wait for it if it is missing.':'',
- 'Return ONLY valid JSON. For objective questions use this format: {"questions":[{"text":"Question","options":["Choice A","Choice B","Choice C","Choice D"],"answer":0}]} . answer is the ZERO-BASED index of the correct option (0=A, 1=B, 2=C, 3=D), or null for unknown. For true/false use exactly two options. For written questions use {"kind":"written","format":"Give Reason","text":"Question","modelAnswer":"Complete model answer","marks":2}. format must be Complete, Compare, What Happens If, or Give Reason. Use one complete accepted alternative per line of modelAnswer. Marks must be integer 1–10. No markdown, no explanations, no student data.',
+ 'Return the actual questions as simple copyable plain text. Start each question with a type tag, then its wording. Use this format (repeat for each question):\n[MCQ] Which material is magnetic?\nA. Wood\nB. Iron\nC. Glass\nD. Paper\nAnswer: B\nMarks: 1\n\n[True / False] Light travels through a vacuum.\nAnswer: True\nMarks: 1\n\n[Give Reason] Why can we see the Moon?\nModel answer: The Moon reflects sunlight.\nMarks: 2\nUse [Complete], [Compare], [What Happens If], or [Give Reason] for written items. Put the answer directly under each question, not in a separate key. Use one complete accepted alternative per line for written answers, and leave unknown answers blank. Marks must be integers 1–10. Do not write introductory or closing remarks. No student data. AUVO also accepts valid JSON, but plain text is preferred.',
  source?'REFERENCE MATERIAL START\n'+source+'\nREFERENCE MATERIAL END':''
  ].filter(Boolean).join('\n\n');
 }
-export function parseAIResponse(raw,remaining=100){
- if(typeof raw!=='string'||raw.length>200000)throw Error('Paste a JSON response under 200 KB.');
- let clean=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
- let doc;try{doc=JSON.parse(clean)}catch{throw Error('That is not valid JSON. Ask ChatGPT to return only the requested JSON, then paste it again.')}
- const qs=Array.isArray(doc)?doc:doc?.questions;
- if(!Array.isArray(qs)||!qs.length||qs.length>Math.min(50,remaining))throw Error('Import 1–50 questions, within the 100-question draft limit.');
- return qs.map((q,i)=>{
-  if(q?.kind==='written'){
-   const item={id:uid(),kind:'written',format:q.format,text:q.text,modelAnswer:typeof q.modelAnswer==='string'?q.modelAnswer:'',marks:Number(q.marks),options:[],answer:null,verified:false};
-   if(!writtenTypes.includes(item.format)||typeof item.text!=='string'||!item.text.trim()||item.text.length>1000||!Number.isInteger(item.marks)||item.marks<1||item.marks>10||item.modelAnswer.length>3000||item.modelAnswer.split(/\r?\n/).filter(x=>x.trim()).length>10)throw Error('Check written question '+(i+1)+'.');
-   return {...item,text:item.text.trim()};
-  }
-  if(!q||typeof q.text!=='string'||!q.text.trim()||q.text.length>800||!Array.isArray(q.options)||q.options.length<2||q.options.length>4||q.options.some(x=>typeof x!=='string'||!x.trim()||x.length>400)||new Set(q.options.map(x=>x.trim().toLowerCase())).size!==q.options.length)throw Error('Check question '+(i+1)+': it needs clear text and 2–4 distinct choices.');
-  if(q.marks!=null&&(!Number.isInteger(Number(q.marks))||Number(q.marks)<1||Number(q.marks)>10))throw Error('Check question '+(i+1)+': marks must be 1–10.');
-  if(q.answer!==null&&(!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options.length))throw Error('Check answer index on question '+(i+1)+'.');
-  return {id:uid(),text:q.text.trim(),options:q.options.map(x=>x.trim()),answer:q.answer,verified:false,...(q.marks!=null?{marks:Number(q.marks)}:{})};
- });
+// Safely recognize a full exam in a normal ChatGPT response: fenced JSON, JSON surrounded
+// by prose, common alternate keys, or the human-readable type-tag/answer format. Never eval code.
+const norm=v=>String(v??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'');
+function asList(d){
+ if(Array.isArray(d)&&d.every(q=>q&&typeof q==='object'&&!Array.isArray(q)))return d;
+ if(!d||typeof d!=='object')return null;
+ for(const k of ['questions','items'])if(Array.isArray(d[k])&&d[k].every(q=>q&&typeof q==='object'&&!Array.isArray(q)))return d[k];
+ for(const k of ['exam','assessment','data','result']){if(d[k]&&typeof d[k]==='object'){const v=asList(d[k]);if(v)return v;}}
+ return null;
 }
+function repairTrailingCommas(raw){
+ let out='',quoted=false,escape=false;
+ for(let i=0;i<raw.length;i++){
+  const c=raw[i];if(quoted){out+=c;if(escape)escape=false;else if(c==='\\')escape=true;else if(c==='"')quoted=false;continue;}
+  if(c==='"'){quoted=true;out+=c;continue;}
+  if(c===','&&/^\s*[}\]]/.test(raw.slice(i+1)))continue;out+=c;
+ }
+ return out;
+}
+function tryJSON(raw){
+ for(const s of [raw,repairTrailingCommas(raw)])try{let d=JSON.parse(s);if(typeof d==='string')d=JSON.parse(d);const list=asList(d);if(list?.length&&list.some(q=>['text','question','stem','prompt','statement'].some(k=>typeof q[k]==='string')))return list;}catch{}
+ return null;
+}
+function findJSONList(raw){
+ const direct=tryJSON(raw.trim().replace(/^\uFEFF/,''));if(direct)return direct;
+ // Prefer complete JSON fences, even when ChatGPT includes introductory text.
+ for(const match of raw.matchAll(/```(?:json|javascript)?\s*([\s\S]*?)```/gi)){const v=tryJSON(match[1]);if(v)return v;}
+ let start=-1,stack=[],quoted=false,escape=false;
+ for(let i=0;i<raw.length;i++){
+  const c=raw[i];
+  if(start<0){if(c==='{'||c==='['){start=i;stack=[c];quoted=false;escape=false;}continue;}
+  if(quoted){if(escape)escape=false;else if(c==='\\')escape=true;else if(c==='"')quoted=false;continue;}
+  if(c==='"'){quoted=true;continue;}
+  if(c==='{'||c==='[')stack.push(c);
+  else if(c==='}'||c===']'){if((c==='}'&&stack.at(-1)!=='{')||(c===']'&&stack.at(-1)!=='[')){start=-1;continue;}stack.pop();if(!stack.length){const v=tryJSON(raw.slice(start,i+1));if(v)return v;start=-1;}}
+ }
+ return null;
+}
+function stringValue(q,...keys){for(const k of keys){const v=q?.[k];if(typeof v==='string'||typeof v==='number')return String(v).trim();if(Array.isArray(v)&&v.every(x=>typeof x==='string'))return v.join('\n').trim();}return '';}
+function writtenFormat(value,text){
+ const t=norm(value+' '+text);
+ if(/\b(?:give (?:a )?reasons?|explain why)\b/i.test(t))return 'Give Reason';
+ if(/\bcompare\b|comparison/i.test(t))return 'Compare';
+ if(/what (?:happens?|would happen) if/i.test(t))return 'What Happens If';
+ if(/\bcomplete\b|fill (?:in )?(?:the )?blank/i.test(t))return 'Complete';
+ return null;
+}
+function choiceList(q){
+ const src=q.options??q.choices??q.answers??[];
+ if(Array.isArray(src))return src.map((x,i)=>typeof x==='object'&&x!==null?{label:String(x.label??x.key??String.fromCharCode(65+i)).toUpperCase(),text:stringValue(x,'text','value','choice','option','answer')}:{label:String.fromCharCode(65+i),text:String(x??'').trim()});
+ if(src&&typeof src==='object')return Object.entries(src).map(([label,text])=>({label:label.toUpperCase(),text:typeof text==='object'?stringValue(text,'text','value','choice'):String(text??'').trim()}));
+ return [];
+}
+function matchAnswer(value,opts,labels,{index=false,tf=false}={}){
+ if(value==null||value==='')return null;
+ if(tf&&typeof value==='boolean'){const i=opts.findIndex(o=>norm(o)===(value?'true':'false'));return i>=0?i:null;}
+ if(index&&(typeof value==='number'||/^\d+$/.test(String(value)))){const n=Number(value);return Number.isInteger(n)&&n>=0&&n<opts.length?n:null;}
+ const v=norm(value);
+ if(tf&&['true','false','t','f'].includes(v)){const expected=['true','t'].includes(v)?'true':'false';return opts.findIndex(o=>norm(o)===expected);}
+ const letter=v.match(/^\(?([a-f])\)?(?:[.):\-]\s*.*)?$/i);if(letter){const i=labels.indexOf(letter[1].toUpperCase());if(i>=0)return i;}
+ const found=opts.map(norm).reduce((out,o,i)=>o===v?[...out,i]:out,[]);return found.length===1?found[0]:null;
+}
+function jsonQuestion(q){
+ const warnings=[],text=stringValue(q,'text','question','stem','prompt','statement'),type=String(q.kind??q.type??q.format??''),model=stringValue(q,'modelAnswer','model_answer','sampleAnswer','expectedAnswer','answerText','acceptableAnswers');
+ const rawOptions=choiceList(q),isTF=/true[\s_/-]*(?:or|and)?[\s_/-]*false|^tf$/i.test(type)||(!rawOptions.length&&typeof(q.answer??q.correctAnswer)==='boolean');
+ const format=writtenFormat(String(q.format??type),'')??(!rawOptions.length&&!isTF?writtenFormat('',text):null);
+ let marks=q.marks??q.points??q.score??1;marks=Number(marks);if(!Number.isInteger(marks)||marks<1||marks>10){warnings.push('Marks need review (use 1–10).');marks=1;}
+ if(!text)warnings.push('Question text is missing. Enter it before publishing.');
+ if(format||/^(?:written|short.answer|open.ended|essay)$/i.test(type)||(!rawOptions.length&&model)){
+  if(!format)warnings.push('Written question type was not specified; choose the right format.');
+  const modelAnswer=model||stringValue(q,'answer','correctAnswer','correct_answer','solution');if(!modelAnswer)warnings.push('Missing model answer.');
+  if(modelAnswer.length>3000||modelAnswer.split(/\r?\n/).filter(Boolean).length>10)warnings.push('Model answer is too long; shorten it before approving.');
+  return {id:uid(),kind:'written',format:format??'Complete',text,modelAnswer,marks,options:[],answer:null,verified:false,...(warnings.length?{importWarning:warnings.join(' ')}:{})};
+ }
+ let opts=rawOptions.map(o=>o.text),labels=rawOptions.map(o=>o.label);
+ if(isTF&&!opts.length){opts=['True','False'];labels=['A','B'];}
+ const hasIndex=Object.hasOwn(q,'answerIndex')||Object.hasOwn(q,'correctIndex')||Object.hasOwn(q,'correctAnswerIndex');
+ const value=hasIndex?(q.answerIndex??q.correctIndex??q.correctAnswerIndex):(q.answer??q.correctAnswer??q.correct_answer??q.key??q.solution);
+ const index=hasIndex||Object.hasOwn(q,'answer')&&(typeof q.answer==='number'||typeof q.answer==='string'&&/^\d+$/.test(q.answer));
+ const answer=matchAnswer(value,opts,labels,{index,tf:isTF});
+ if(opts.length<2||opts.length>6||opts.some(o=>!o.trim())||new Set(opts.map(norm)).size!==opts.length)warnings.push('Review choices: use 2–6 distinct, nonempty options.');
+ if(answer===null||answer<0)warnings.push(value==null?'Missing correct answer.':'Could not safely match the given answer: '+String(value).slice(0,200));
+ return {id:uid(),text,options:opts,answer:answer>=0?answer:null,marks,verified:false,...(warnings.length?{importWarning:warnings.join(' ')}:{})};
+}
+function plainTextResponse(raw){
+ let clean=raw.replace(/^\s*```[^\n]*$/gm,'').replace(/\r\n?/g,'\n').trim();
+ // Drop obvious surrounding chat prose, but keep section labels and actual questions.
+ const lines=clean.split('\n'),first=lines.findIndex(x=>/^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:(?:Question|Q)\s*\d+|(?:Section|Part)\s+(?:[A-Z]|\d+|one|two|three)\s*[:.\-–—]|\d+[.) :]|\[(?:MCQ|True|Complete|Compare|What|Give)|Multiple choice|MCQs?|True (?:or|and|\/) False|Give Reasons?|Complete the|Compare|What (?:happens|would happen))/i.test(x));
+ if(first>0)clean=lines.slice(first).join('\n');
+ clean=clean.replace(/\n\s*(?:Let me know if|Would you like me to|I hope (?:this|that) helps)[\s\S]*$/i,'').trim();
+ if(first<0&&!/(?:^|\n)\s*(?:\*\*)?(?:Answer|Model answer|Correct answer|A[.)])\s*[:.)]?/i.test(clean))throw Error('No recognizable questions yet. Paste the full ChatGPT questions and answers, or its JSON file.');
+ const keyMatch=clean.match(/(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*)?(?:Answer key|Model answers|Correct answers)\s*:?(?:\*\*)?\s*\n/i);
+ const base=keyMatch?clean.slice(0,keyMatch.index).trim():clean;
+ const qs=parseMixedQuestions(base);
+ if(keyMatch&&qs.length){
+  const numbering=[...base.matchAll(/^\s*(?:\*\*)?(?:Q(?:uestion)?\s*)?(\d+)[.):]\s*/gmi)].map(m=>Number(m[1]));
+  const keyText=clean.slice(keyMatch.index+keyMatch[0].length),keyLines=new Map();let current=null,ambiguous=false;
+  for(const line of keyText.split('\n')){const m=line.trim().replace(/\*\*/g,'').match(/^(?:Q(?:uestion)?\s*)?(\d+)[.):]\s*(.+)$/i);if(m){current=Number(m[1]);if(keyLines.has(current))ambiguous=true;keyLines.set(current,m[2]);}else if(current&&line.trim())keyLines.set(current,keyLines.get(current)+'\n'+line.trim());}
+  const sequence=numbering.length===qs.length&&numbering.every((n,i)=>n===i+1);
+  if(sequence&&!ambiguous)for(const [n,answer] of keyLines){const q=qs[n-1];if(!q)continue;if(q.kind==='written'&&!q.modelAnswer){q.modelAnswer=answer;q.importWarning=(q.importWarning??'').replace('Missing model answer.','').trim();}else if(q.kind!=='written'&&q.answer==null){const found=matchAnswer(answer,q.options,q.options.map((_,i)=>String.fromCharCode(65+i)),{tf:q.options.length===2&&q.options.every(v=>['true','false'].includes(norm(v)))});if(found!==null&&found>=0){q.answer=found;q.importWarning=(q.importWarning??'').replace('Missing correct answer.','').trim();}}}
+  else qs.at(-1).importWarning=((qs.at(-1).importWarning??'')+' Separate answer key numbering is ambiguous. Review the pasted key before approving.').trim();
+ }
+ return qs;
+}
+export function importChatGPTResponse(raw,remaining=100){
+ if(typeof raw!=='string'||raw.length>200000)throw Error('Paste up to 200 KB of ChatGPT questions or JSON.');
+ if(!raw.trim())throw Error('Paste the ChatGPT result first.');
+ const list=findJSONList(raw);
+ if(!list&&/["']questions["']\s*:|^\s*```json|^\s*[\[{]\s*["'](?:text|question|kind|type)["']/i.test(raw))throw Error('The JSON seems incomplete. Your paste is kept. Copy the full result or paste the same questions as ordinary text.');
+ const qs=list?list.map(jsonQuestion):plainTextResponse(raw);
+ if(!qs.length||qs.length>Math.min(100,remaining))throw Error('Import a smaller section (up to '+Math.min(100,remaining)+' remaining questions). Your text is kept.');
+ return {questions:qs,format:list?'JSON':'text'};
+}
+export function parseAIResponse(raw,remaining=100){return importChatGPTResponse(raw,remaining).questions;}
 export async function extractEducationalText(file){
  if(!file||file.size>AI_FILE_LIMIT||file.size===0)throw Error('Choose a nonempty file under 8 MB, or attach it directly in ChatGPT.');
  const ext=file.name.split('.').pop().toLowerCase(), bytes=new Uint8Array(await file.arrayBuffer());

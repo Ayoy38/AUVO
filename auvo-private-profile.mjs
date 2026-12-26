@@ -1,7 +1,8 @@
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
 // Personal student preferences are private to the owning student and teacher.
 // They never replace the teacher's official learner identity or avatar record.
-import {studentAvatars} from './auvo-student-avatar.mjs?v=18';
-import {simpleFinance,paymentBlocks} from './auvo-payments-simple.mjs?v=18';
+import {studentAvatars} from './auvo-student-avatar.mjs?v=22';
+import {simpleFinance,paymentBlocks} from './auvo-payments-simple.mjs?v=22';
 export const EMPTY_PROFILE=Object.freeze({displayName:'',avatarChoice:'',photo:''});
 export const PROFILE_PHOTO_MAX=12000;
 const choices=new Set(['','custom',...studentAvatars.map(([id])=>id)]);
@@ -24,7 +25,7 @@ export function safeProfilePreferences(raw){
 // Only the same student's actual attended lesson dates and derived payment status.
 // Explicit whitelist prevents receipt IDs/notes, student IDs, group records or teacher metadata leaking.
 export function privateFinanceProjection(s,student,today){
- if(student.active===false||student.replacedBy)return null;
+ if(student.active===false||student.replacedBy||isPreviewStudent(student))return null;
  const f=simpleFinance(s,student.id,today);
  const blocks=paymentBlocks(s,student.id,today,f).map(b=>({
    index:b.index,target:b.target,complete:b.complete,payment:b.payment,total:b.total,paid:b.paid,remaining:b.remaining,

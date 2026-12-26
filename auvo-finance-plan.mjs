@@ -1,3 +1,4 @@
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=22';
 import {uid} from './core.mjs';
 import {cairoDate,sessionUnits} from './auvo-daily.mjs';
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
@@ -5,7 +6,7 @@ const amountOk=n=>Number.isInteger(n)&&n>=0&&n<=100000000;
 function monthOf(s,e){return (e.date??(e.sessionId?s.sessions.find(x=>x.id===e.sessionId)?.date:undefined)??(e.at?cairoDate(new Date(e.at)):'1970-01-01')).slice(0,7)}
 function cents(d){const number=Number(d);if(d===''||!Number.isFinite(number)||number<0||Math.abs(number*100-Math.round(number*100))>0.000001)throw Error('Use a valid amount with up to two decimal places.');return Math.round(number*100)}
 export function validateMonthlyPlan(s,d){
- if(!validMonth(d.month)||!s.students.some(st=>st.id===d.studentId))throw Error('Choose a valid student and month.');
+ if(!validMonth(d.month)||!s.students.some(st=>st.id===d.studentId&&!isPreviewStudent(st)))throw Error('Choose a valid student and month.');
  const expected=Number(d.expected),monthlyFee=cents(d.monthlyFee),deduction=cents(d.deduction),extraRate=cents(d.extraRate);
  if(!Number.isInteger(expected)||expected<1||expected>60||![monthlyFee,deduction,extraRate].every(amountOk))throw Error('Check the monthly amount, expected lessons and rates.');
  // Explicit, independently confirmed rates. No inferred rate or planned-session charge.
@@ -34,7 +35,7 @@ export function applySettlement(s,id,month){
  return true;
 }
 export function addDiscount(s,id,month,raw,reason){
- if(!s.students.some(st=>st.id===id)||!validMonth(month)||month>cairoDate().slice(0,7))throw Error('Choose a student and current/past month.');
+ if(!s.students.some(st=>st.id===id&&!isPreviewStudent(st))||!validMonth(month)||month>cairoDate().slice(0,7))throw Error('Choose a student and current/past month.');
  const amount=cents(raw),note=String(reason??'').trim();
  if(!amountOk(amount)||amount<=0||!note||note.length>160)throw Error('Enter a positive discount and reason.');
  const date=month===cairoDate().slice(0,7)?cairoDate():month+'-'+new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).getUTCDate();
@@ -47,7 +48,7 @@ export function reverseDiscount(s,id){
 }
 export function setSessionFree(s,sid,studentId,free){
  const a=s.attendance.find(x=>x.sessionId===sid&&x.studentId===studentId&&x.status==='present'),sess=s.sessions.find(x=>x.id===sid);
- if(!a||!sess||sess.status==='cancelled')throw Error('Record present attendance before marking a lesson free.');
+ if(!a||!sess||sess.status==='cancelled'||isPreviewStudent(s.students.find(st=>st.id===studentId)))throw Error('Record present attendance before marking a lesson free.');
  if((a.free===true)===free)return false;
  const base=s.ledger.filter(e=>e.kind==='charge'&&e.studentId===studentId&&e.sessionId===sid).reduce((n,e)=>n+e.amount,0);
  const target=free?0:a.rate*sessionUnits(sess,a);

@@ -1,8 +1,11 @@
-import {cairoDate,members} from './auvo-daily.mjs?v=18';
-import {assignedTo} from './auvo-academic.mjs?v=18';
-import {defaultStudentAvatar} from './auvo-student-avatar.mjs?v=18';
+import {cairoDate,members} from './auvo-daily.mjs?v=22';
+import {assignedTo} from './auvo-academic.mjs?v=22';
+import {ensureGroup} from './auvo-groups.mjs?v=22';
+import {defaultStudentAvatar} from './auvo-student-avatar.mjs?v=22';
 export function archivedStudent(s,id,archive=true,today=cairoDate()){
  const st=s.students.find(x=>x.id===id);if(!st||st.replacedBy)throw Error('This retired login cannot be restored.');
+ if(!archive&&st.removedAt)throw Error('Use Restore removed account.');
+ if(!archive&&st.group&&(s.removedGroups??[]).includes(st.group))st.group=ensureGroup(s,st.group);
  st.active=!archive;if(archive){st.archivedAt=new Date().toISOString();
   // Keep all recorded lessons and remove only future unmarked membership.
   for(const lesson of s.sessions.filter(x=>x.date>=today&&!s.attendance.some(a=>a.sessionId===x.id&&a.studentId===id))){
@@ -34,4 +37,13 @@ export function reissueStudentAccount(s,oldId,{id:newId,code},bookChecks={}){
  if(s.bookChecks?.[oldId]){s.bookChecks[newId]={...(s.bookChecks[oldId]??{})};delete s.bookChecks[oldId];}
  return current;
 }
-export function visibleStudents(s){return s.students.filter(x=>!x.replacedBy);}
+export function removeStudentAccount(s,id){
+ const st=archivedStudent(s,id,true);st.removedAt=st.removedAt??new Date().toISOString();return st;
+}
+export function restoreRemovedAccount(s,id){
+ const st=s.students.find(x=>x.id===id&&!x.replacedBy&&x.removedAt);
+ if(!st)throw Error('Removed account not found.');
+ delete st.removedAt;
+ return archivedStudent(s,id,false);
+}
+export function visibleStudents(s){return s.students.filter(x=>!x.replacedBy&&!x.removedAt);}

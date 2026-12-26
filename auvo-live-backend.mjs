@@ -1,14 +1,15 @@
-import {validateProfilePreferences,safeProfilePreferences,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=18';
-import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=18';
-import {validateAnswers} from './auvo-written.mjs?v=18';
-import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=18';
+import {isPreviewStudent,realStudents} from './auvo-preview-account.mjs?v=22';
+import {validateProfilePreferences,safeProfilePreferences,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=22';
+import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=22';
+import {validateAnswers} from './auvo-written.mjs?v=22';
+import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=22';
 // Loaded only from the real AUVO login, not the existing demo.
 // All credentials stay in Firebase Auth; no password written to Firestore or localStorage.
-import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=18';
-import {assignedTo} from './auvo-academic.mjs?v=18';
-import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=18';
+import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=22';
+import {assignedTo} from './auvo-academic.mjs?v=22';
+import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=22';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
-import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=18';
+import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=22';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
 const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes,onSnapshot}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')
@@ -58,7 +59,7 @@ export async function login(role,identifier,password,remember=true){
  }
  return {role,uid}
 }
-export async function logout(){activityThrottle.clear();revision=0;lastProjections.clear();lastTimedDocs.clear();lastFileAcls.clear();await signOut(auth)}
+export async function logout(){activityThrottle.clear();previewActivityUid=null;revision=0;lastProjections.clear();lastTimedDocs.clear();lastFileAcls.clear();await signOut(auth)}
 export async function loadTeacher({collectResults=true}={}){
  teacher();const snap=await getDoc(privateDoc);
  let s=snap.exists()?snap.data().state:emptyLiveState();
@@ -157,10 +158,11 @@ export async function recoverAccountHistory(s,uid){
  return checks;
 }
 // Only in-app activity. Server time; one latest event per item to limit cost. 
-const activityThrottle=new Map();
+const activityThrottle=new Map();let previewActivityUid=null;
 function activityColl(uid){return collection(db,'auvoStudentViews',uid,'activity')}
 export async function recordActivity(kind,target='account'){
  let uid;try{uid=student();}catch{return false;}
+ if(uid===previewActivityUid)return false;
  if(!['first','login','visit','page','assignment','material'].includes(kind)||!(/^[A-Za-z0-9_-]{1,120}$/.test(target)))return false;
  const key=uid+':'+kind+':'+target,now=Date.now();
  if(kind!=='first'&&now-(activityThrottle.get(key)??0)<60000)return true;
@@ -172,7 +174,7 @@ export async function recordActivity(kind,target='account'){
 }
 export async function teacherActivity(students){
  teacher();
- return Promise.all(students.map(async st=>{const ids=[...new Set([st.id,...(st.previousAccountIds??[])])];const items=await Promise.all(ids.map(async id=>{try{
+ return Promise.all(realStudents({students}).map(async st=>{const ids=[...new Set([st.id,...(st.previousAccountIds??[])])];const items=await Promise.all(ids.map(async id=>{try{
   const [latest,first,visit]=await Promise.all([getDocsFromServer(query(activityColl(id),orderBy('at','desc'),limit(30))),getDocFromServer(doc(db,'auvoStudentViews',id,'activity','first_account')),getDocFromServer(doc(db,'auvoStudentViews',id,'activity','visit_account'))]);
   return {events:latest.docs.map(x=>({kind:x.data().kind,target:x.data().target,at:x.data().at?.toMillis()??0})),first:first.exists()?first.data().at?.toMillis()??0:0,visit:visit.exists()?visit.data().at?.toMillis()??0:0,unavailable:false};
  }catch{return {events:[],first:0,visit:0,unavailable:true};}}));
@@ -245,7 +247,7 @@ export async function loadStudent(preloadedView=null){
  const [view,submissions,preferences]=await Promise.all([preloadedView?Promise.resolve(preloadedView):getDocFromServer(viewDoc(uid)).then(s=>s.exists()?s.data():null),getDocs(subColl(uid)),readOwnPreferences(uid)]);
  if(!view||!view.active)throw Error('Account inactive.');
  const s=projectedState(uid,view,submissions.docs.map(d=>({id:d.id,submittedAt:d.data().submittedAt?.toMillis()??null})));
- s.profilePreferences=preferences;
+ s.profilePreferences=preferences;previewActivityUid=isPreviewStudent(s.students[0])?uid:null;
  const hasBook=s.assignments.some(a=>a.mode==='book'&&a.type==='homework');
  const checksTask=hasBook?getDocsFromServer(bookColl(uid)).then(d=>({docs:d.docs})).catch(()=>null):Promise.resolve(null);
  const papersTask=hasBook?getDocsFromServer(paperColl(uid)).then(d=>({docs:d.docs})).catch(()=>null):Promise.resolve(null);
