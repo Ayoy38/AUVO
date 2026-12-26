@@ -1,4 +1,4 @@
-import {isWritten,validQuestion,assertRelease,maxMarks} from './auvo-written.mjs?v=24';
+import {isWritten,validQuestion,assertRelease,maxMarks,needsWrittenReview} from './auvo-written.mjs?v=24';
 import {uid} from './core.mjs?v=24';
 import {assignedTo} from './auvo-academic.mjs?v=24';
 import {cairoDate} from './auvo-daily.mjs?v=24';
@@ -25,14 +25,14 @@ export function importBank(s,ids,existing=[]){
  if(items.length+existing.length>100)throw Error('A draft supports up to 100 questions.');
  return items.map(q=>({...cleanQ(q),id:uid()}));
 }
-export function mistakeItems(s,studentId){
+export function mistakeItems(s,studentId,now=Date.now()){
  const out=[];
  for(const t of [...(s.attempts??[])].reverse()){
-  if(t.studentId!==studentId||t.termArchiveId||t.published!==true||!t.answers||typeof t.answers!=='object')continue;
+  if(t.studentId!==studentId||t.termArchiveId||t.published!==true||needsWrittenReview(t)||!t.answers||typeof t.answers!=='object')continue;
   const a=s.assignments.find(x=>x.id===t.assignmentId);
-  if(!a||a.termArchiveId||a.mode==='book'||!Array.isArray(a.questions))continue;
+  if(!a||a.cancelled||a.termArchiveId||a.mode==='book'||!Array.isArray(a.questions))continue;
   // Do not distribute answer keys while an exam can still be taken.
-  if(a.type==='quiz'&&((a.timed&&Date.now()<a.endMs)||(!a.timed&&(a.availability??'open')!=='closed')))continue;
+  if(a.type==='quiz'&&((a.timed&&(!Number.isFinite(a.endMs)||now<a.endMs))||(!a.timed&&(a.availability??'open')!=='closed')))continue;
   for(const q of a.questions){
    if(isWritten(q)||!q.verified||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options?.length||t.answers[q.id]===q.answer)continue;
    // Don't invent mistakes for an old incomplete result. An explicit unanswered timed question is distinguishable only when saved answers exist.

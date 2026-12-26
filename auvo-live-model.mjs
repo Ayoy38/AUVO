@@ -1,3 +1,4 @@
+import {examReviewItems} from './auvo-exam-review.mjs?v=26';
 import {isPreviewStudent,previewSessionVisible,previewGroupNames,previewAudienceGroups} from './auvo-preview-account.mjs?v=24';
 import {privateFinanceProjection,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=24';
 import {gradeAttempt,needsWrittenReview,safeQuestion} from './auvo-written.mjs?v=24';
@@ -9,7 +10,7 @@ import {materialVisible,safeMaterial} from './auvo-library.mjs?v=24';
 import {certificateProjection} from './auvo-certificates.mjs?v=24';
 import {initialState} from './core.mjs?v=24';
 import {assignedTo,safeAcademic} from './auvo-academic.mjs?v=24';
-import {mistakeItems,homeworkStreak} from './auvo-learning.mjs?v=24';
+import {mistakeItems,homeworkStreak} from './auvo-learning.mjs?v=26';
 import {members,sessionUnits} from './auvo-daily.mjs?v=24';
 export function emptyLiveState(){
  const s=initialState();
@@ -48,7 +49,7 @@ function groupPreviewProjection(s,student){
  }
  return {kind:'previewGroups',id:'preview-groups',groups:groupEntries,assignments,materials,sessions};
 }
-export function projectStudent(s,student){
+export function projectStudent(s,student,{reviewNow=Number.isFinite(s.reviewViewsAt)?s.reviewViewsAt:0}={}){
  if(!student?.id)throw Error('No student selected.');
  if(student.replacedBy)return {name:student.name,group:student.group,grade:student.grade,active:false,assignments:{},materials:[],results:[],attendance:[]};
  const assignments={};
@@ -58,7 +59,7 @@ export function projectStudent(s,student){
   if(projection){const recorded=s.attempts.find(t=>t.studentId===student.id&&t.assignmentId===a.id);if(recorded){projection.submitted=true;if(Number.isFinite(recorded.submittedAt))projection.submittedAt=recorded.submittedAt;}assignments[a.id]=projection;}
  }
  const finance=privateFinanceProjection(s,student),groupPreview=groupPreviewProjection(s,student);
- const groupCard=groupIdentity(s,student.group),mistakes=mistakeItems(s,student.id),streak=homeworkStreak(s,student);const learning=mistakes.length||streak.verified||streak.unknown||streak.count?{kind:'privateLearning',id:'private-learning',mistakes,streak}:null;
+ const groupCard=groupIdentity(s,student.group),mistakes=mistakeItems(s,student.id,reviewNow),streak=homeworkStreak(s,student),examReviews=examReviewItems(s,student,reviewNow);const learning=mistakes.length||examReviews.length||streak.verified||streak.unknown||streak.count?{kind:'privateLearning',id:'private-learning',mistakes,streak,examReviews}:null;
  return {
   name:student.name,group:student.group,grade:student.grade,active:student.active!==false,
   assignments,materials:[...s.materials.filter(m=>materialVisible(m,student)).map(safeMaterial),...certificateProjection(s,student.id),...(groupCard?[{kind:'groupIdentity',id:'group-identity',...groupCard}]:[]),...(student.avatar?[{kind:'studentAvatar',id:'student-avatar',avatar:personalAvatarProjection(student)}]:[]),...(student.carriedBookChecks?[{kind:'carriedBookChecks',id:'carried-book-checks',checks:Object.fromEntries(Object.entries(student.carriedBookChecks).filter(([id])=>assignments[id]?.mode==='book'&&assignments[id]?.type==='homework'))}]:[]),...(learning?[learning]:[]),...(finance?[finance]:[]),...(isPreviewStudent(student)?[{kind:'previewAccount',id:'preview-account',enabled:true}]:[]),...(groupPreview?[groupPreview]:[]),...(birthdayValue(student.birthday)&&student.active!==false?[{kind:'personalBirthday',id:'personal-birthday',date:birthdayValue(student.birthday)}]:[]),...(vacationPeriods(s).length?[{kind:'vacationPeriods',id:'vacation-periods',periods:vacationPeriods(s)}]:[])],

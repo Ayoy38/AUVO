@@ -1,3 +1,4 @@
+import {REVIEW_VERSION,awaitingReviewClock,reviewSyncDue} from './auvo-exam-review.mjs?v=26';
 import {isPreviewStudent,realStudents} from './auvo-preview-account.mjs?v=24';
 import {validateProfilePreferences,safeProfilePreferences,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=24';
 import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=24';
@@ -9,7 +10,7 @@ import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=24';
 import {assignedTo} from './auvo-academic.mjs?v=24';
 import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=24';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
-import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=24';
+import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=26';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
 const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes,onSnapshot}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')
@@ -181,8 +182,8 @@ export async function teacherActivity(students){
  const firsts=items.map(x=>x.first).filter(Boolean);return {studentId:st.id,first:firsts.length?Math.min(...firsts):0,last:Math.max(0,...items.map(x=>x.visit)),events:items.flatMap(x=>x.events).sort((a,b)=>b.at-a.at).slice(0,50),unavailable:items.every(x=>x.unavailable)};
  }));
 }
-export async function saveTeacher(s,{deleteFileId=null,forceStudentViews=false}={}){
- teacher();const migrating=forceStudentViews||s.financeViewsVersion!==17;let clean=plain(s);clean.financeViewsVersion=17;delete clean.bookChecks;delete clean.bookChecksUnavailable;delete clean.paperSubmissions;delete clean.paperUnavailable;sizeGuard(clean);
+export async function saveTeacher(s,{deleteFileId=null,forceStudentViews=false,verifiedReviewTime=null}={}){
+ teacher();const migrating=forceStudentViews||s.financeViewsVersion!==17||s.reviewViewsVersion!==REVIEW_VERSION;let clean=plain(s);clean.financeViewsVersion=17;clean.reviewViewsVersion=REVIEW_VERSION;let verified=Number.isFinite(s.reviewViewsAt)?s.reviewViewsAt:0;if(awaitingReviewClock(s).length){try{verified=Math.max(verified,verifiedReviewTime??await verifiedClock())}catch{/* Keep prior server-proven time; no early answer access. */}}clean.reviewViewsAt=verified;delete clean.bookChecks;delete clean.bookChecksUnavailable;delete clean.paperSubmissions;delete clean.paperUnavailable;sizeGuard(clean);
  const next=new Map(),changes=[];
  for(const st of clean.students){
   let projection=projectStudent(clean,st),json=JSON.stringify(projection);
@@ -220,7 +221,7 @@ export async function saveTeacher(s,{deleteFileId=null,forceStudentViews=false}=
   for(const [id,v] of timedWrites)tx.set(examDoc(id),v);
   for(const [id,v] of changes)tx.set(viewDoc(id),{...v,updatedAt:serverTimestamp()});
  });
- revision=expected+1;lastProjections=next;lastTimedDocs=timedNext;lastFileAcls=fileNext;s.financeViewsVersion=17;
+ revision=expected+1;lastProjections=next;lastTimedDocs=timedNext;lastFileAcls=fileNext;s.financeViewsVersion=17;s.reviewViewsVersion=REVIEW_VERSION;s.reviewViewsAt=verified;
 }
 // First teacher open of v17 backfills existing view documents once, revision-checked.
 // A regular teacher save also migrates, so an initial conflict never strands accounts.
@@ -228,6 +229,13 @@ export async function publishStudentFinanceViews(s){
  teacher();
  if(s.financeViewsVersion===17)return false;
  await saveTeacher(s,{forceStudentViews:true});
+ return true;
+}
+export async function publishStudentReviewViews(s){
+ teacher();let verified=Number.isFinite(s.reviewViewsAt)?s.reviewViewsAt:0;
+ if(awaitingReviewClock(s).length){try{verified=Math.max(verified,await verifiedClock())}catch{}}
+ if(!reviewSyncDue(s,verified))return false;
+ await saveTeacher(s,{forceStudentViews:s.reviewViewsVersion!==REVIEW_VERSION,verifiedReviewTime:verified});
  return true;
 }
 function profilePreferencesDoc(uid){return doc(db,'auvoStudentViews',uid,'profilePreferences','profile');}

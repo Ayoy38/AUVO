@@ -321,3 +321,12 @@ body[data-appearance=original] .history-complete .history-label{color:#b2f8c9}bo
 .exam-builder .draft-question>.row.between>.btn{width:auto;max-width:100%;flex:0 0 auto;margin:0}
 .exam-builder .draft-question>.row.between>strong{min-width:0}
 @media(max-width:380px){.exam-builder .option-editor.has-remove{grid-template-columns:minmax(0,1fr) 44px;gap:6px}.exam-builder .option-editor>.option-remove{width:44px!important;min-width:44px;max-width:44px;height:44px;min-height:44px}}
+
+/* Private exam revision cards in My Progress; preserve the AUVO light/dark theme. */
+.review-exam{margin:12px 0;padding:14px}
+.review-exam summary{cursor:pointer;line-height:1.5;padding:4px}
+.review-answer,.review-yours{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;border-radius:14px;margin-top:10px;line-height:1.5}
+.review-answer{background:rgba(52,156,121,.12);border:1px solid rgba(52,156,121,.43)}
+.review-yours{background:rgba(155,113,212,.12);border:1px solid rgba(155,113,212,.38)}
+.review-answer strong,.review-yours strong{display:block;margin-bottom:4px}
+.review-exam .question h3{white-space:pre-wrap;overflow-wrap:anywhere}
