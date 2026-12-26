@@ -8,9 +8,10 @@ import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=24';
 // All credentials stay in Firebase Auth; no password written to Firestore or localStorage.
 import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=24';
 import {assignedTo} from './auvo-academic.mjs?v=24';
+import {splitState,joinState} from './auvo-split.mjs?v=28';
 import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=24';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
-import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=26';
+import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=28';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
 const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes,onSnapshot}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')
@@ -20,6 +21,25 @@ if(ownerUid==='AUVO_OWNER_UID_PENDING')throw Error('AUVO account setup is not co
 const app=initializeApp(firebaseConfig,'auvo-live'),auth=getAuth(app),db=getFirestore(app);
 // Keep Firebase’s previously selected persistence. Choose explicitly on sign-in.
 const privateDoc=doc(db,'auvoAdmin','workspace');
+const backupDoc=doc(db,'auvoAdmin','pre_split');
+const partDoc=id=>doc(db,'auvoAdmin',id);
+// Split storage: the workspace document only lists the pieces; each piece is its own document.
+let lastLayout=[],lastRevs=new Map();
+// Read the whole workspace from either storage format. Retries if another device saves mid-read.
+async function readWorkspace(){
+ for(let tries=0;tries<3;tries++){
+  const snap=await getDoc(privateDoc);
+  if(!snap.exists())return {state:null,revision:0,layout:[],revs:new Map()};
+  const {state,revision}=snap.data();
+  if(state?.split!==1)return {state,revision,layout:[],revs:new Map()};
+  const found=await Promise.all(state.parts.map(x=>getDocFromServer(partDoc(x.id))));
+  const byId=new Map(found.map((d,i)=>[state.parts[i].id,d.data()]));
+  if(state.parts.some(x=>byId.get(x.id)?.rev!==x.rev))continue;
+  const joined=joinState(state.header,state.parts,new Map(state.parts.map(x=>[x.id,byId.get(x.id).data])));
+  return {state:joined.state,revision,layout:joined.layout,revs:new Map(state.parts.map(x=>[x.id,x.rev]))};
+ }
+ throw Error('Your data is being saved on another device. Refresh in a moment.');
+}
 let revision=0,lastProjections=new Map(),lastTimedDocs=new Map(),lastFileAcls=new Map();
 function teacher(){if(!auth.currentUser||auth.currentUser.uid!==ownerUid)throw Error('Teacher authorization required.')}
 function student(){const u=auth.currentUser;if(!u||u.uid===ownerUid)throw Error('Student authorization required.');return u.uid;}
@@ -60,15 +80,15 @@ export async function login(role,identifier,password,remember=true){
  }
  return {role,uid}
 }
-export async function logout(){activityThrottle.clear();previewActivityUid=null;revision=0;lastProjections.clear();lastTimedDocs.clear();lastFileAcls.clear();await signOut(auth)}
+export async function logout(){activityThrottle.clear();previewActivityUid=null;revision=0;lastLayout=[];lastRevs=new Map();lastProjections.clear();lastTimedDocs.clear();lastFileAcls.clear();await signOut(auth)}
 export async function loadTeacher({collectResults=true}={}){
- teacher();const snap=await getDoc(privateDoc);
- let s=snap.exists()?snap.data().state:emptyLiveState();
- revision=snap.exists()?snap.data().revision:0;
+ teacher();const stored=await readWorkspace();
+ let s=stored.state??emptyLiveState();
  if(!s||s.version!==1||!Array.isArray(s.students))throw Error('Unsupported AUVO data format.');
- s=plain(s);lastFileAcls=new Map(s.materials.filter(m=>m.kind==='file').map(m=>[m.id,JSON.stringify(fileAcl(m))]));lastTimedDocs=new Map(s.assignments.filter(a=>a.timed).map(a=>[a.id,JSON.stringify(timedExamDoc(a))]));lastProjections=new Map(s.students.map(st=>[st.id,JSON.stringify(projectStudent(s,st))]));
+ s=plain(s);const loaded={};loaded.acls=new Map(s.materials.filter(m=>m.kind==='file').map(m=>[m.id,JSON.stringify(fileAcl(m))]));loaded.timed=new Map(s.assignments.filter(a=>a.timed).map(a=>[a.id,JSON.stringify(timedExamDoc(a))]));loaded.views=new Map(s.students.map(st=>[st.id,JSON.stringify(projectStudent(s,st))]));
  // Open the workspace first; collect fresh results when academic pages are opened or on Refresh.
  if(collectResults)await Promise.all([collectTeacherResults(s),loadBookChecks(s)]);
+ revision=stored.revision;lastLayout=stored.layout;lastRevs=stored.revs;lastFileAcls=loaded.acls;lastTimedDocs=loaded.timed;lastProjections=loaded.views;
  return s;
 }
 export async function loadBookChecks(s){
@@ -187,6 +207,7 @@ export async function saveTeacher(s,{deleteFileId=null,forceStudentViews=false,v
  const next=new Map(),changes=[];
  for(const st of clean.students){
   let projection=projectStudent(clean,st),json=JSON.stringify(projection);
+  if(new TextEncoder().encode(json).length>800000)throw Error('The records for '+st.name+' are too large. Archive the old term, then try again.');
   next.set(st.id,json);
   if(migrating||lastProjections.get(st.id)!==json)changes.push([st.id,projection]);
  }
@@ -208,20 +229,33 @@ export async function saveTeacher(s,{deleteFileId=null,forceStudentViews=false,v
   deleteChunks=chunks.docs.map(d=>d.ref);
  }
  const expected=revision;
+ const split=clean.storage==='split';
+ const pieces=split?splitState(clean,lastLayout):null;
+ const before=new Map(lastLayout.map(x=>[x.id,x.data]));
+ const revs=new Map();
+ if(split){for(const x of pieces.layout)revs.set(x.id,before.get(x.id)===x.data?lastRevs.get(x.id):expected+1);}
  await runTransaction(db,async tx=>{
   let existing=await tx.get(privateDoc);let r=existing.exists()?existing.data().revision:0;
   if(r!==expected)throw Error('Another device saved changes. Refresh before editing again.');
+  // First upgrade only: keep an untouched copy of the old single document.
+  let keepOld=null;
+  if(split&&existing.exists()&&existing.data().state?.split!==1){const copy=await tx.get(backupDoc);if(!copy.exists())keepOld=existing.data().state;}
   if(deleteRef){
    const manifest=await tx.get(deleteRef);
    if(manifest.exists()&&manifest.data().published)throw Error('This file was published again. Refresh.');
    if(manifest.exists()){for(const ref of deleteChunks)tx.delete(ref);tx.delete(deleteRef);}
   }
-  tx.set(privateDoc,{state:clean,revision:expected+1,updatedAt:serverTimestamp()});
+  if(keepOld)tx.set(backupDoc,{state:keepOld,revision:expected,updatedAt:serverTimestamp()});
+  if(split){
+   for(const x of pieces.layout)if(before.get(x.id)!==x.data)tx.set(partDoc(x.id),{data:x.data,rev:expected+1,updatedAt:serverTimestamp()});
+   for(const id of before.keys())if(!revs.has(id))tx.delete(partDoc(id));
+   tx.set(privateDoc,{state:{version:1,split:1,header:pieces.header,parts:pieces.layout.map(x=>({key:x.key,id:x.id,rev:revs.get(x.id)}))},revision:expected+1,updatedAt:serverTimestamp()});
+  }else tx.set(privateDoc,{state:clean,revision:expected+1,updatedAt:serverTimestamp()});
   for(const [id,v] of fileWrites)tx.update(doc(db,'auvoLibraryFiles',id),{...v,updatedAt:serverTimestamp()});
   for(const [id,v] of timedWrites)tx.set(examDoc(id),v);
   for(const [id,v] of changes)tx.set(viewDoc(id),{...v,updatedAt:serverTimestamp()});
  });
- revision=expected+1;lastProjections=next;lastTimedDocs=timedNext;lastFileAcls=fileNext;s.financeViewsVersion=17;s.reviewViewsVersion=REVIEW_VERSION;s.reviewViewsAt=verified;
+ revision=expected+1;if(split){lastLayout=pieces.layout;lastRevs=revs;}lastProjections=next;lastTimedDocs=timedNext;lastFileAcls=fileNext;s.financeViewsVersion=17;s.reviewViewsVersion=REVIEW_VERSION;s.reviewViewsAt=verified;
 }
 // First teacher open of v17 backfills existing view documents once, revision-checked.
 // A regular teacher save also migrates, so an initial conflict never strands accounts.
@@ -391,8 +425,8 @@ export async function uploadLibraryFile(file){
  await batch.commit();
 }
 export async function discardUnregisteredUpload(id){
- teacher();const saved=await getDocFromServer(privateDoc);
- if(saved.exists()&&saved.data().state.materials.some(m=>m.id===id))return false;
+ teacher();const saved=await readWorkspace();
+ if(saved.state?.materials.some(m=>m.id===id))return false;
  const ref=doc(db,'auvoLibraryFiles',id),meta=await getDocFromServer(ref);
  if(!meta.exists()||meta.data().published)return false;
  const chunks=await getDocsFromServer(collection(ref,'chunks')),batch=writeBatch(db);

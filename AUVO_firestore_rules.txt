@@ -1,0 +1,346 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // AUVO ONLY. Replace placeholder with the owner UID from AUVO Authentication.
+    // Never install these rules in Wonderly or any other Firebase project.
+    function isTeacher() {
+      return request.auth != null && request.auth.uid == 'oes1XzWXOlMCowO82MReJuuTXNS2';
+    }
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function profile(uid) {
+      return get(/databases/$(database)/documents/auvoStudentViews/$(uid)).data;
+    }
+    function activeStudent(uid) {
+      return owner(uid) &&
+        exists(/databases/$(database)/documents/auvoStudentViews/$(uid)) &&
+        profile(uid).active == true;
+    }
+    match /auvoAdmin/{docId} {
+      allow read: if isTeacher();
+      allow create: if isTeacher() && docId == 'workspace' &&
+        request.resource.data.keys().hasAll(['state','revision','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['state','revision','updatedAt']) &&
+        request.resource.data.state is map && request.resource.data.revision == 1 &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isTeacher() && docId == 'workspace' &&
+        request.resource.data.keys().hasAll(['state','revision','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['state','revision','updatedAt']) &&
+        request.resource.data.state is map &&
+        request.resource.data.revision is int &&
+        request.resource.data.revision == resource.data.revision + 1 &&
+        request.resource.data.updatedAt == request.time;
+      // Split storage: many small private pieces, teacher only.
+      allow create, update: if isTeacher() && docId.matches('^part_[a-f0-9]{20}$') &&
+        request.resource.data.keys().hasAll(['data','rev','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['data','rev','updatedAt']) &&
+        request.resource.data.data is string && request.resource.data.data.size() <= 400000 &&
+        request.resource.data.rev is int &&
+        request.resource.data.updatedAt == request.time;
+      // One untouched copy of the old single document, written once during the upgrade.
+      allow create: if isTeacher() && docId == 'pre_split' &&
+        request.resource.data.keys().hasAll(['state','revision','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['state','revision','updatedAt']) &&
+        request.resource.data.state is map && request.resource.data.revision is int &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isTeacher() && docId.matches('^part_[a-f0-9]{20}$');
+    }
+    match /auvoStudentViews/{uid} {
+      allow get: if isTeacher() || (owner(uid) && resource.data.active == true);
+      allow list: if isTeacher();
+      allow create, update: if isTeacher() &&
+        request.resource.data.keys().hasAll(['name','group','grade','active','assignments','materials','results','attendance','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['name','group','grade','active','assignments','materials','results','attendance','updatedAt']) &&
+        request.resource.data.name is string && request.resource.data.name.size() <= 120 &&
+        request.resource.data.group is string && request.resource.data.group.size() <= 120 &&
+        request.resource.data.grade is string && request.resource.data.grade.size() <= 120 &&
+        request.resource.data.active is bool &&
+        request.resource.data.assignments is map && request.resource.data.materials is list &&
+        request.resource.data.results is list && request.resource.data.attendance is list &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+      match /submissions/{assignmentId} {
+        allow get, list: if isTeacher() || activeStudent(uid);
+        // A student can submit only a currently assigned quiz, once.
+        // Teacher validates option indices and grades against the private key before release.
+        allow create: if activeStudent(uid) &&
+          assignmentId in profile(uid).assignments &&
+          profile(uid).assignments[assignmentId].get('submitted',false) == false &&
+          request.resource.data.keys().hasAll(['answers','submittedAt']) &&
+          request.resource.data.keys().hasOnly(['answers','submittedAt']) &&
+          request.resource.data.answers is map &&
+          request.resource.data.answers.keys().hasAll(profile(uid).assignments[assignmentId].questionIds) &&
+          request.resource.data.answers.keys().hasOnly(profile(uid).assignments[assignmentId].questionIds) &&
+          request.resource.data.answers.size() <= 100 &&
+          request.resource.data.submittedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Personal display preferences: own active student only; teacher can review.
+    // Never alter official student identity or visible score/payment records.
+    match /auvoStudentViews/{uid}/profilePreferences/{docId} {
+      function validPreferences() {
+        let p = request.resource.data;
+        return docId == 'profile' &&
+          p.keys().hasAll(['displayName','avatarChoice','photo','updatedAt']) &&
+          p.keys().hasOnly(['displayName','avatarChoice','photo','updatedAt']) &&
+          p.displayName is string && p.displayName.size() <= 60 &&
+          p.avatarChoice in ['','fox','cat','bunny','bear','owl','panda','robot','astro','custom'] &&
+          p.photo is string && p.photo.size() <= 12000 &&
+          ((p.avatarChoice == 'custom' &&
+            p.photo.matches('^data:image/webp;base64,[A-Za-z0-9+/]+={0,2}$')) ||
+           (p.avatarChoice != 'custom' && p.photo == '')) &&
+          p.updatedAt == request.time;
+      }
+      allow get: if docId == 'profile' && (isTeacher() || activeStudent(uid));
+      allow create, update: if activeStudent(uid) && validPreferences();
+      allow list, delete: if false;
+    }
+
+    // AUVO book homework: a student's self-report is not a grade or a teacher review.
+    match /auvoStudentViews/{uid}/bookChecks/{assignmentId} {
+      allow get, list: if isTeacher() || activeStudent(uid);
+      allow create, update: if activeStudent(uid) &&
+        assignmentId in profile(uid).assignments &&
+        profile(uid).assignments[assignmentId].mode == 'book' &&
+        profile(uid).assignments[assignmentId].type == 'homework' &&
+        request.resource.data.keys().hasAll(['completed','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['completed','updatedAt']) &&
+        request.resource.data.completed is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // AUVO private paper homework, max one atomic upload (1 MiB) per assigned item.
+    match /auvoStudentViews/{uid}/paperUploads/{assignmentId} {
+      function assignedPaper() {
+        return activeStudent(uid) &&
+          assignmentId in profile(uid).assignments &&
+          profile(uid).assignments[assignmentId].mode == 'book' &&
+          profile(uid).assignments[assignmentId].type == 'homework';
+      }
+      function paperPath() {
+        return /databases/$(database)/documents/auvoStudentViews/$(uid)/paperUploads/$(assignmentId);
+      }
+      function requiredChunks(n) {
+        return existsAfter(/databases/$(database)/documents/auvoStudentViews/$(uid)/paperUploads/$(assignmentId)/chunks/0) &&
+          (n < 2 || existsAfter(/databases/$(database)/documents/auvoStudentViews/$(uid)/paperUploads/$(assignmentId)/chunks/1));
+      }
+      allow get, list: if isTeacher() || activeStudent(uid);
+      allow create: if assignedPaper() &&
+        request.resource.data.keys().hasOnly(['fileName','mime','size','count','hash','submittedAt']) &&
+        request.resource.data.keys().hasAll(['fileName','mime','size','count','hash','submittedAt']) &&
+        request.resource.data.fileName is string &&
+        request.resource.data.fileName.size() > 0 && request.resource.data.fileName.size() <= 160 &&
+        request.resource.data.mime in ['application/pdf','image/jpeg','image/png','image/webp'] &&
+        request.resource.data.size is int &&
+        request.resource.data.size > 0 && request.resource.data.size <= 1048576 &&
+        request.resource.data.count is int &&
+        request.resource.data.count >= 1 && request.resource.data.count <= 2 &&
+        request.resource.data.size > (request.resource.data.count - 1) * 524288 &&
+        request.resource.data.size <= request.resource.data.count * 524288 &&
+        request.resource.data.hash is string && request.resource.data.hash.matches('^[a-f0-9]{64}$') &&
+        request.resource.data.submittedAt == request.time &&
+        requiredChunks(request.resource.data.count);
+      allow update: if false;
+      allow delete: if isTeacher();
+      match /chunks/{cid} {
+        function pending() { return getAfter(paperPath()).data; }
+        function validIndex(i) {
+          return (i == 0 && cid == '0') || (i == 1 && cid == '1');
+        }
+        allow get, list: if isTeacher();
+        allow create: if assignedPaper() && !exists(paperPath()) && existsAfter(paperPath()) &&
+          request.resource.data.keys().hasAll(['index','bytes']) &&
+          request.resource.data.keys().hasOnly(['index','bytes']) &&
+          request.resource.data.index is int && validIndex(request.resource.data.index) &&
+          request.resource.data.index < pending().count &&
+          request.resource.data.bytes is bytes &&
+          request.resource.data.bytes.size() ==
+            (request.resource.data.index == pending().count - 1
+              ? pending().size - 524288 * (pending().count - 1)
+              : 524288);
+        allow update: if false;
+        allow delete: if isTeacher();
+      }
+    }
+
+    // Latest in-app learning activity, private to the teacher and the account owner.
+    match /auvoStudentViews/{uid}/activity/{eventId} {
+      function validEvent() {
+        return activeStudent(uid) &&
+          request.resource.data.keys().hasOnly(['kind','target','at']) &&
+          request.resource.data.keys().hasAll(['kind','target','at']) &&
+          request.resource.data.kind in ['first','login','visit','page','assignment','material'] &&
+          request.resource.data.target is string &&
+          request.resource.data.target.matches('^[A-Za-z0-9_-]{1,120}$') &&
+          eventId == request.resource.data.kind + '_' + request.resource.data.target &&
+          request.resource.data.at == request.time &&
+          ((request.resource.data.kind in ['first','login','visit'] && request.resource.data.target == 'account') ||
+           (request.resource.data.kind == 'page' && request.resource.data.target in ['dashboard','sessions','homework','exams','library','progress','certificates','notifications','messages','settings','more']) ||
+           (request.resource.data.kind == 'assignment' && request.resource.data.target in profile(uid).assignments) ||
+           request.resource.data.kind == 'material');
+      }
+      allow get, list: if isTeacher() || activeStudent(uid);
+      allow create: if validEvent();
+      allow update: if validEvent() && resource.data.kind != 'first';
+      allow delete: if false;
+    }
+
+    // Timed examinations: only metadata is in the student view. The actual questions
+    // are readable during the fixed window, enforced by the Firestore request clock.
+    function exam(id) {
+      return get(/databases/$(database)/documents/auvoTimedExams/$(id)).data;
+    }
+    function timedAssigned(uid,id) {
+      return activeStudent(uid) &&
+        id in profile(uid).assignments &&
+        profile(uid).assignments[id].get('timed',false) == true;
+    }
+    function examOpen(id) {
+      return request.time.toMillis() >= exam(id).openMs &&
+        request.time.toMillis() < exam(id).closeMs;
+    }
+    match /auvoTimedExams/{id} {
+      allow get: if isTeacher() ||
+        (request.auth != null && timedAssigned(request.auth.uid,id) && examOpen(id));
+      allow list: if isTeacher();
+      allow create, update: if isTeacher() &&
+        (resource == null || (request.resource.data.openMs == resource.data.openMs && request.resource.data.closeMs == resource.data.closeMs) || request.time.toMillis() < resource.data.closeMs) &&
+        request.resource.data.keys().hasOnly(['openMs','closeMs','questions','questionIds']) &&
+        request.resource.data.keys().hasAll(['openMs','closeMs','questions','questionIds']) &&
+        request.resource.data.openMs is int &&
+        request.resource.data.closeMs is int &&
+        request.resource.data.closeMs > request.resource.data.openMs &&
+        request.resource.data.closeMs - request.resource.data.openMs <= 10800000 &&
+        request.resource.data.questions is list &&
+        request.resource.data.questionIds is list &&
+        request.resource.data.questions.size() > 0 &&
+        request.resource.data.questions.size() == request.resource.data.questionIds.size() &&
+        request.resource.data.questions.size() <= 100;
+      allow delete: if false;
+    }
+    match /auvoClock/{uid} {
+      allow get: if owner(uid) && (isTeacher() || activeStudent(uid));
+      allow create, update: if owner(uid) && (isTeacher() || activeStudent(uid)) &&
+        request.resource.data.keys().hasOnly(['at']) &&
+        request.resource.data.at == request.time;
+      allow list, delete: if false;
+    }
+    match /auvoStudentViews/{uid}/timedAttempts/{id} {
+      function validTimedDraft() {
+        return timedAssigned(uid,id) && profile(uid).assignments[id].get('submitted',false) == false && examOpen(id) &&
+          request.resource.data.keys().hasAll(['answers','final','updatedAt']) &&
+          request.resource.data.keys().hasOnly(['answers','final','updatedAt']) &&
+          request.resource.data.answers is map &&
+          request.resource.data.answers.keys().hasOnly(exam(id).questionIds) &&
+          request.resource.data.answers.size() <= 100 &&
+          request.resource.data.final is bool &&
+          request.resource.data.updatedAt == request.time;
+      }
+      allow get, list: if isTeacher() || activeStudent(uid);
+      allow create: if validTimedDraft();
+      allow update: if resource.data.final == false && validTimedDraft();
+      allow delete: if false;
+    }
+    // Per-answer online drafts. Final submission is separate and immutable.
+    match /auvoStudentViews/{uid}/onlineDrafts/{id} {
+      function validOnlineDraft() {
+        return activeStudent(uid) && id in profile(uid).assignments &&
+          profile(uid).assignments[id].get('timed',false) == false &&
+          profile(uid).assignments[id].get('mode','online') != 'book' &&
+          profile(uid).assignments[id].get('availability','open') == 'open' &&
+          profile(uid).assignments[id].get('submitted',false) == false &&
+          !exists(/databases/$(database)/documents/auvoStudentViews/$(uid)/submissions/$(id)) &&
+          request.resource.data.keys().hasOnly(['answers','updatedAt']) &&
+          request.resource.data.keys().hasAll(['answers','updatedAt']) &&
+          request.resource.data.answers is map &&
+          request.resource.data.answers.keys().hasOnly(profile(uid).assignments[id].questionIds) &&
+          request.resource.data.answers.size() <= 100 &&
+          request.resource.data.updatedAt == request.time;
+      }
+      allow get: if activeStudent(uid);
+      allow create, update: if validOnlineDraft();
+      allow list, delete: if false;
+    }
+
+    // Private teacher/student text conversation. Teachers never need to expose private records.
+    match /auvoStudentViews/{uid}/messages/{id} {
+      allow get, list: if isTeacher() || activeStudent(uid);
+      allow create: if (isTeacher() || activeStudent(uid)) &&
+        exists(/databases/$(database)/documents/auvoStudentViews/$(uid)) &&
+        profile(uid).active == true &&
+        request.resource.data.keys().hasAll(['sender','text','at']) &&
+        request.resource.data.keys().hasOnly(['sender','text','at']) &&
+        request.resource.data.sender == (isTeacher() ? 'teacher' : 'student') &&
+        request.resource.data.text is string && request.resource.data.text.size() > 0 &&
+        request.resource.data.text.size() <= 1000 &&
+        request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+    // Bounded private files on Firestore (Spark-compatible). No public download URLs.
+    function libraryFile(id) {
+      return get(/databases/$(database)/documents/auvoLibraryFiles/$(id)).data;
+    }
+    function canReadLibrary(id) {
+      return request.auth != null && activeStudent(request.auth.uid) &&
+        libraryFile(id).published == true &&
+        request.auth.uid in libraryFile(id).memberIds;
+    }
+    match /auvoLibraryFiles/{id} {
+      allow get: if isTeacher() || (request.auth != null &&
+        activeStudent(request.auth.uid) && resource.data.published == true &&
+        request.auth.uid in resource.data.memberIds);
+      allow list: if isTeacher();
+      allow create: if isTeacher() &&
+        request.resource.data.keys().hasAll(['fileName','mime','size','count','hash','published','memberIds','createdAt','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fileName','mime','size','count','hash','published','memberIds','createdAt','updatedAt']) &&
+        request.resource.data.fileName is string && request.resource.data.fileName.size() <= 160 &&
+        request.resource.data.mime in ['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.presentationml.presentation','image/png','image/jpeg','image/webp','text/plain'] &&
+        request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 4194304 &&
+        request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 8 &&
+        request.resource.data.hash is string && request.resource.data.hash.matches('^[a-f0-9]{64}$') &&
+        request.resource.data.published == false && request.resource.data.memberIds == [] &&
+        request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if isTeacher() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published','memberIds','updatedAt']) &&
+        request.resource.data.published is bool &&
+        request.resource.data.memberIds is list && request.resource.data.memberIds.size() <= 100 &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isTeacher() && resource.data.published == false;
+      match /chunks/{cid} {
+        allow get, list: if isTeacher() || canReadLibrary(id);
+        allow create: if isTeacher() &&
+          request.resource.data.keys().hasAll(['index','bytes']) &&
+          request.resource.data.keys().hasOnly(['index','bytes']) &&
+          request.resource.data.index is int && request.resource.data.index >= 0 && request.resource.data.index < 8 &&
+          request.resource.data.bytes is bytes &&
+          request.resource.data.bytes.size() > 0 && request.resource.data.bytes.size() <= 524288;
+        allow update: if false;
+        allow delete: if isTeacher() && libraryFile(id).published == false;
+      }
+    }
+    // AUVO private, unpublished teacher drafts. Tombstones retire old IDs permanently.
+    match /auvoExamDrafts/{id} {
+      function validExamDraft() {
+        return id.matches('^[a-zA-Z0-9_-]{1,100}$') &&
+          request.resource.data.keys().hasAll(['payload','modifiedAt','deleted','updatedAt']) &&
+          request.resource.data.keys().hasOnly(['payload','modifiedAt','deleted','updatedAt']) &&
+          request.resource.data.payload is string &&
+          request.resource.data.payload.size() <= 240000 &&
+          request.resource.data.modifiedAt is int && request.resource.data.modifiedAt >= 0 &&
+          request.resource.data.deleted is bool &&
+          ((request.resource.data.deleted && request.resource.data.payload == '') ||
+           (!request.resource.data.deleted && request.resource.data.payload.size() > 0)) &&
+          request.resource.data.updatedAt == request.time;
+      }
+      allow get, list: if isTeacher();
+      allow create: if isTeacher() && validExamDraft();
+      allow update: if isTeacher() && validExamDraft() &&
+        (request.resource.data.deleted ||
+          (!resource.data.deleted && request.resource.data.modifiedAt >= resource.data.modifiedAt));
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

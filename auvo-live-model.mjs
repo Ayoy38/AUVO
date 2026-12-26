@@ -105,6 +105,7 @@ export function studentAlias(code){
 }
 export function sizeGuard(s){
  const bytes=new TextEncoder().encode(JSON.stringify(s)).length;
- if(bytes>600000)throw Error('Pilot storage limit reached. Export or migrate before continuing.');
+ if(s.storage!=='split'&&bytes>600000)throw Error('Storage is full. Open Reports and press Upgrade storage.');
+ if(bytes>5000000)throw Error('Storage limit reached. Download a full backup before continuing.');
  if(s.students.filter(st=>!st.replacedBy).length>100)throw Error('Pilot group limit reached. Migrate to the full data model.');
 }

@@ -1,5 +1,5 @@
 import {partialReviewQuestions} from './auvo-exam-review.mjs?v=26';
-import {buildBackup,prepareRestore} from './auvo-backup.mjs?v=27';
+import {buildBackup,prepareRestore} from './auvo-backup.mjs?v=28';
 import {gradeCardData,gradeCardAvailable,gradeCardName,resultCardCanvas} from './auvo-result-card.mjs?v=25';
 import {prepareProfilePhoto} from './auvo-profile-photo.mjs?v=24';
 import {validProfilePhoto} from './auvo-private-profile.mjs?v=24';
@@ -34,7 +34,7 @@ import {certificateTemplates,certificateDraft,issueCertificate,revokeCertificate
 import {timedStatus,timedWindow,changeTimedWindow} from './auvo-timed.mjs?v=24';
 import {readDraft,writeDraft,clearDraft,clearLearnerDrafts,validAnswers} from './auvo-drafts.mjs?v=24';
 import {assignedTo,createBookHomework,createPaperAssessment,saveBookReview,publishOnline,changeExamAvailability,cancelExam} from './auvo-academic.mjs?v=24';
-import {emptyLiveState} from './auvo-live-model.mjs?v=26';
+import {emptyLiveState} from './auvo-live-model.mjs?v=28';
 import {makeLoginCard,cardPdf,canvasBlob,downloadBlob,cardFileName} from './auvo-login-card.mjs?v=24';
 import {cairoDate,members,addSeries,markDaily,sessionUnits,setSessionUnits,setStudentSessionUnits,cancelDaily,restoreDaily,editStudent,datedPayment,monthSummary,meetingLink} from './auvo-daily.mjs?v=24';
 import {dueReminders,newDueReminders,recordDueReminders} from './auvo-launch.mjs?v=24';
@@ -730,7 +730,7 @@ function messages(){
  let thread=messageList.map(m=>'<div class="message-bubble '+((role==='teacher'&&m.sender==='teacher')||(role==='student'&&m.sender==='student')?'mine':'')+'"><b>'+esc(m.sender==='teacher'?'Miss Ayoya':state.students.find(st=>st.id===messageSelected)?.name??'Student')+'</b><p>'+esc(m.text)+'</p><small>'+esc(new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Cairo'}).format(new Date(m.at)))+'</small>'+(role==='teacher'&&m.sender==='student'&&requestedAvatar(m.text)?'<div class="row">'+personalAvatar({avatar:{type:requestedAvatar(m.text)}})+button('Approve avatar','approve-avatar','data-avatar="'+requestedAvatar(m.text)+'" data-id="'+esc(messageSelected)+'"','gold small')+'</div>':'')+'</div>').join('');
  return section(title,'Private one-to-one conversations.')+(role==='teacher'?'<div class="row">'+button('Send group message','group-message','data-target="'+esc(messageFilter?'group:'+messageFilter:defaultTarget())+'"','gold')+'<label>Inbox group<select id="message-group-filter"><option value="">All students</option>'+activeGroups().map(g=>'<option value="'+esc(g)+'" '+(messageFilter===g?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label></div>':'')+button('Refresh conversations','message-refresh','','secondary small')+(messageError?notice(messageError):'')+'<div class="grid" style="margin-top:14px">'+(role==='teacher'?card('Student inbox','messages',roster,'medium'):'')+card(role==='teacher'?(state.students.find(st=>st.id===messageSelected)?.name??'Choose student'):'Miss Ayoya','messages','<div class="message-thread">'+(thread||'<p>No messages in this conversation yet.</p>')+'</div>'+(messageSelected&&!messageError?'<form method="post" id="message-form"><label>Write your message<textarea name="text" maxlength="1000" required placeholder="Write here..."></textarea></label><button class="btn gold" type="submit">Send message</button></form>':'')+'<small>Latest 50 messages • Refresh to check for replies.</small>','large')+'</div>';
 }
-function reports(){return section('Reports & Printing','Private reports drawn from real attendance, results and achievements.')+'<div class="grid">'+card('Academic progress report','reports','<p>Choose a student to preview a personalised printable A4 report. Includes released academic results only.</p>'+realStudents(state).filter(st=>!st.removedAt).map(st=>'<div class="list-item"><span>'+esc(st.name)+'</span>'+button('Parent report','parent-report','data-id="'+esc(st.id)+'"','gold small')+button('Academic report','make-report','data-id="'+esc(st.id)+'"','secondary small')+button('Monthly achievement card','monthly-card','data-id="'+esc(st.id)+'"','secondary small')+'</div>').join(''),'large') +card('Full backup','reports','<p>Students, sessions, attendance, payments, homework, exams and results in one private file. Passwords, messages, uploaded files and unpublished exam drafts are not included.</p><div class="row">'+button('Download full backup','full-backup','','gold small')+'</div><label>Restore from a backup file<input id="restore-backup-file" type="file" accept=".json,application/json"></label>','medium')+card('Private grade backup','reports','<p>Download all recorded grade results and lesson evaluations, including private drafts. No passwords, answers, or financial data. Keep the file private.</p><div class="row">'+button('Download JSON','backup-grades-json','','gold small')+button('Download CSV','backup-grades-csv','','secondary small')+'</div>','medium')+card('Monthly finance report','finance','<p>Use Finance Studio for private monthly statements and CSV.</p>'+button('Open finance','go','data-page="finance"'),'medium')+'</div>'}
+function reports(){return section('Reports & Printing','Private reports drawn from real attendance, results and achievements.')+'<div class="grid">'+card('Academic progress report','reports','<p>Choose a student to preview a personalised printable A4 report. Includes released academic results only.</p>'+realStudents(state).filter(st=>!st.removedAt).map(st=>'<div class="list-item"><span>'+esc(st.name)+'</span>'+button('Parent report','parent-report','data-id="'+esc(st.id)+'"','gold small')+button('Academic report','make-report','data-id="'+esc(st.id)+'"','secondary small')+button('Monthly achievement card','monthly-card','data-id="'+esc(st.id)+'"','secondary small')+'</div>').join(''),'large') +card('Full backup','reports','<p>Students, sessions, attendance, payments, homework, exams and results in one private file. Passwords, messages, uploaded files and unpublished exam drafts are not included.</p><div class="row">'+button('Download full backup','full-backup','','gold small')+(state.storage==='split'?'<span class="pill ok">Storage upgraded</span>':button('Upgrade storage','upgrade-storage','','secondary small'))+'</div><label>Restore from a backup file<input id="restore-backup-file" type="file" accept=".json,application/json"></label>','medium')+card('Private grade backup','reports','<p>Download all recorded grade results and lesson evaluations, including private drafts. No passwords, answers, or financial data. Keep the file private.</p><div class="row">'+button('Download JSON','backup-grades-json','','gold small')+button('Download CSV','backup-grades-csv','','secondary small')+'</div>','medium')+card('Monthly finance report','finance','<p>Use Finance Studio for private monthly statements and CSV.</p>'+button('Open finance','go','data-page="finance"'),'medium')+'</div>'}
 async function refreshResultCard(message){
  const active=resultCard,holder=document.querySelector('#result-card-preview');
  if(role!=='teacher'||!active||!holder)throw Error('Open a result card first.');
@@ -830,6 +830,10 @@ document.addEventListener('click',async e=>{let link=e.target.closest('[data-mat
  case 'confirm-reverse-receipt':openModal('Correct payment entry','<p>Reverse the receipt only if it was entered by mistake. All allocations from this receipt will be removed. No money is transferred or refunded.</p>'+button('Confirm correction','reverse-receipt','data-id="'+esc(b.dataset.id)+'" data-payment="'+esc(b.dataset.payment)+'"','gold'));break;
  case 'reverse-receipt':if(role!=='teacher')throw Error('Teacher only.');reverseReceipt(state,b.dataset.id,b.dataset.payment);await save();openStudentFile(b.dataset.id,fileMonth);render();toast('Incorrect receipt reversed.');break;
  case 'full-backup':{await downloadFullBackup('AUVO_PRIVATE_Full');toast('Backup downloaded. Keep it private.');break;}
+ case 'upgrade-storage':{if(role!=='teacher')throw Error('Teacher only.');openModal('Upgrade storage','<p>This makes saving much lighter and removes the old size limit.</p><div class="notice"><p>First publish the new AUVO rules in Firebase. Then close AUVO on your other devices. A full backup downloads before anything changes.</p></div>'+button('Back up and upgrade','confirm-upgrade','','gold'));break;}
+ case 'confirm-upgrade':{await downloadFullBackup('AUVO_PRIVATE_Before_Upgrade');if(state.storage==='split'){modal.close();render();break;}
+  state.storage='split';try{await save()}catch(e){throw Error(/permission/i.test(e.message)?'Nothing changed. Publish the new AUVO rules in Firebase first, then try again.':e.message)}
+  modal.close();render();toast('Storage upgraded.');break;}
  case 'confirm-restore':{if(role!=='teacher'||!pendingRestore)throw Error('Choose the backup file again.');const text=pendingRestore;pendingRestore=null;
   await downloadFullBackup('AUVO_PRIVATE_Before_Restore');const plan=prepareRestore(state,text);state=plan.state;await save({forceStudentViews:true});modal.close();render();toast('Backup restored.');break;}
  case 'backup-grades-json':case 'backup-grades-csv':{if(role!=='teacher')throw Error('Teacher only.');const isCsv=a==='backup-grades-csv';const type=isCsv?'text/csv;charset=utf-8':'application/json';downloadBlob(new Blob([isCsv?gradeBackupCsv(state):JSON.stringify(gradeBackup(state),null,2)],{type}),'AUVO_PRIVATE_Grades_'+cairoDate()+(isCsv?'.csv':'.json'));break;}
@@ -997,7 +1001,7 @@ document.addEventListener('submit',async e=>{
  try{
   if(formId==='message-form'){if(!messageSelected)throw Error('Choose a conversation.');await live.sendPrivateMessage(messageSelected,d.text);f.reset();await refreshMessages();toast('Message sent.');return;}
   if(formId==='login-form'){
-   if(!live)live=await import('./auvo-live-backend.mjs?v=26');
+   if(!live)live=await import('./auvo-live-backend.mjs?v=28');
    let info=await live.login(loginRole,d.identifier,d.password,new FormData(f).has('remember'));
    f.reset();d.password='';await enter(info);toast('Welcome to AUVO.');return;
   }
@@ -1096,7 +1100,7 @@ render();
 setupInstall(root);
 // Resume a saved Firebase session without accepting a cached student profile.
 (async()=>{try{
- live=await import('./auvo-live-backend.mjs?v=26');const info=await live.restore();
+ live=await import('./auvo-live-backend.mjs?v=28');const info=await live.restore();
  if(info){if(loginRole&&info.role!==loginRole){sessionMismatch=info;booting=false;render()}else await enter(info)}else{booting=false;render()}
  // A different account or sign-out in another tab must not leave old private data onscreen.
  live.watchAuth?.(uid=>{if(!manualSignOut&&signedInUid&&uid!==signedInUid)location.reload()});

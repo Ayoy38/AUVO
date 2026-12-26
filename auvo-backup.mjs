@@ -1,6 +1,6 @@
 // Full private backup of the teacher workspace, and a deliberately strict restore.
 // Passwords are never part of the workspace, so they are never exported.
-import {emptyLiveState,sizeGuard} from './auvo-live-model.mjs?v=26';
+import {emptyLiveState} from './auvo-live-model.mjs?v=28';
 export const BACKUP_FORMAT='AUVO full backup v1';
 const PROJECT='auro-fa65a';
 const TRANSIENT=['bookChecks','bookChecksUnavailable','paperSubmissions','paperUnavailable'];
@@ -39,8 +39,7 @@ export function prepareRestore(current,text){
  const before=state.materials.length;
  state.materials=state.materials.filter(m=>m.kind!=='file'||files.has(m.id));
  // Keep the database bookkeeping of today, not of the backup day.
- keep(state,current,['financeViewsVersion','reviewViewsVersion','reviewViewsAt']);
- sizeGuard(state);
+ keep(state,current,['financeViewsVersion','reviewViewsVersion','reviewViewsAt','storage']);
  const count=s=>({Students:s.students.filter(x=>!x.replacedBy).length,Sessions:s.sessions.length,'Attendance marks':s.attendance.length,'Money records':s.ledger.length,'Homework and exams':s.assignments.length,Results:s.attempts.length});
  return {state,exportedAt:file.exportedAt,droppedFiles:before-state.materials.length,now:count(current),backup:count(state)};
 }
