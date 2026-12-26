@@ -1,6 +1,6 @@
-import {money} from './core.mjs?v=16';
-import {studentFile} from './auvo-student-file.mjs?v=16';
-import {monthSummary,cairoDate} from './auvo-daily.mjs?v=16';
+import {money} from './core.mjs?v=17';
+import {studentFile} from './auvo-student-file.mjs?v=17';
+import {monthSummary,cairoDate} from './auvo-daily.mjs?v=17';
 // User-controlled private report, drawn only from actual saved records.
 export function academicReport(s,studentId,includeArchived=false){
  const st=s.students.find(st=>st.id===studentId);if(!st)throw Error('Choose a student.');

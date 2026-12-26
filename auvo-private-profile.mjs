@@ -1,0 +1,34 @@
+// Personal student preferences are private to the owning student and teacher.
+// They never replace the teacher's official learner identity or avatar record.
+import {studentAvatars} from './auvo-student-avatar.mjs?v=17';
+import {simpleFinance,paymentBlocks} from './auvo-payments-simple.mjs?v=17';
+export const EMPTY_PROFILE=Object.freeze({displayName:'',avatarChoice:'',photo:''});
+export const PROFILE_PHOTO_MAX=12000;
+const choices=new Set(['','custom',...studentAvatars.map(([id])=>id)]);
+export function validProfilePhoto(photo){
+ if(typeof photo!=='string'||photo.length>PROFILE_PHOTO_MAX||!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))return false;
+ try{const decoded=atob(photo.slice('data:image/webp;base64,'.length));return decoded.length>=12&&decoded.slice(0,4)==='RIFF'&&decoded.slice(8,12)==='WEBP';}catch{return false;}
+}
+export function validateProfilePreferences(raw){
+ if(!raw||typeof raw.displayName!=='string'||typeof raw.avatarChoice!=='string'||typeof raw.photo!=='string')throw Error('Invalid profile details.');
+ const displayName=raw.displayName.trim(),avatarChoice=raw.avatarChoice,photo=raw.photo;
+ if(displayName.length>60||/[\u0000-\u001f\u007f]/.test(displayName))throw Error('Use a display name of up to 60 characters.');
+ if(!choices.has(avatarChoice))throw Error('Choose a valid avatar.');
+ if(avatarChoice==='custom'?!validProfilePhoto(photo):photo!=='')throw Error('Choose a small profile picture.');
+ return {displayName,avatarChoice,photo};
+}
+export function safeProfilePreferences(raw){
+ try{return validateProfilePreferences(raw);}catch{return {...EMPTY_PROFILE};}
+}
+
+// Only the same student's actual attended lesson dates and derived payment status.
+// Explicit whitelist prevents receipt IDs/notes, student IDs, group records or teacher metadata leaking.
+export function privateFinanceProjection(s,student,today){
+ if(student.active===false||student.replacedBy)return null;
+ const f=simpleFinance(s,student.id,today);
+ const blocks=paymentBlocks(s,student.id,today,f).map(b=>({
+   index:b.index,target:b.target,complete:b.complete,payment:b.payment,total:b.total,paid:b.paid,remaining:b.remaining,
+   rows:b.rows.map(r=>({date:r.date,time:r.time??'',payment:r.payment,charge:r.charge,allocated:r.allocated,remaining:r.remaining}))
+ }));
+ return {kind:'privateFinance',id:'private-finance',frequency:f.frequency,attended:f.attended,paidLessons:f.paidLessons,unpaidLessons:f.unpaidLessons,charged:f.charged,cash:f.cash,remaining:f.remaining,credit:f.credit,balance:f.balance,blocks};
+}

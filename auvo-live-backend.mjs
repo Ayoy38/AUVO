@@ -1,15 +1,16 @@
-import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=16';
-import {validateAnswers} from './auvo-written.mjs?v=16';
-import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=16';
+import {validateProfilePreferences,safeProfilePreferences,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=17';
+import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=17';
+import {validateAnswers} from './auvo-written.mjs?v=17';
+import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=17';
 // Loaded only from the real AUVO login, not the existing demo.
 // All credentials stay in Firebase Auth; no password written to Firestore or localStorage.
-import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=16';
-import {assignedTo} from './auvo-academic.mjs?v=16';
-import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=16';
+import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=17';
+import {assignedTo} from './auvo-academic.mjs?v=17';
+import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=17';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
-import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=16';
+import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=17';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
-const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes}]=await Promise.all([
+const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes,onSnapshot}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')
 ]);
 if(firebaseConfig.projectId!=='auro-fa65a')throw Error('AUVO configuration is not the independent project.');
@@ -178,13 +179,13 @@ export async function teacherActivity(students){
  const firsts=items.map(x=>x.first).filter(Boolean);return {studentId:st.id,first:firsts.length?Math.min(...firsts):0,last:Math.max(0,...items.map(x=>x.visit)),events:items.flatMap(x=>x.events).sort((a,b)=>b.at-a.at).slice(0,50),unavailable:items.every(x=>x.unavailable)};
  }));
 }
-export async function saveTeacher(s,{deleteFileId=null}={}){
- teacher();let clean=plain(s);delete clean.bookChecks;delete clean.bookChecksUnavailable;delete clean.paperSubmissions;delete clean.paperUnavailable;sizeGuard(clean);
+export async function saveTeacher(s,{deleteFileId=null,forceStudentViews=false}={}){
+ teacher();const migrating=forceStudentViews||s.financeViewsVersion!==17;let clean=plain(s);clean.financeViewsVersion=17;delete clean.bookChecks;delete clean.bookChecksUnavailable;delete clean.paperSubmissions;delete clean.paperUnavailable;sizeGuard(clean);
  const next=new Map(),changes=[];
  for(const st of clean.students){
   let projection=projectStudent(clean,st),json=JSON.stringify(projection);
   next.set(st.id,json);
-  if(lastProjections.get(st.id)!==json)changes.push([st.id,projection]);
+  if(migrating||lastProjections.get(st.id)!==json)changes.push([st.id,projection]);
  }
  // Never silently destroy access or a student profile.
  for(const id of lastProjections.keys())if(!next.has(id))throw Error('Archive students instead of deleting their records.');
@@ -217,14 +218,34 @@ export async function saveTeacher(s,{deleteFileId=null}={}){
   for(const [id,v] of timedWrites)tx.set(examDoc(id),v);
   for(const [id,v] of changes)tx.set(viewDoc(id),{...v,updatedAt:serverTimestamp()});
  });
- revision=expected+1;lastProjections=next;lastTimedDocs=timedNext;lastFileAcls=fileNext;
+ revision=expected+1;lastProjections=next;lastTimedDocs=timedNext;lastFileAcls=fileNext;s.financeViewsVersion=17;
+}
+// First teacher open of v17 backfills existing view documents once, revision-checked.
+// A regular teacher save also migrates, so an initial conflict never strands accounts.
+export async function publishStudentFinanceViews(s){
+ teacher();
+ if(s.financeViewsVersion===17)return false;
+ await saveTeacher(s,{forceStudentViews:true});
+ return true;
+}
+function profilePreferencesDoc(uid){return doc(db,'auvoStudentViews',uid,'profilePreferences','profile');}
+async function readOwnPreferences(uid){
+ try{const snap=await getDocFromServer(profilePreferencesDoc(uid));return snap.exists()?safeProfilePreferences(snap.data()):{...EMPTY_PROFILE};}
+ catch(e){return {...EMPTY_PROFILE};}
+}
+export async function saveProfilePreferences(raw){
+ const uid=student(),value=validateProfilePreferences(raw);
+ try{await setDoc(profilePreferencesDoc(uid),{...value,updatedAt:serverTimestamp()});}
+ catch(e){if(e.code==='permission-denied')throw Error('Profile preferences are not enabled yet. Ask Miss Ayoya to update AUVO Rules.');throw e;}
+ return value;
 }
 export async function verifyStudentActive(){const uid=student();try{const snap=await getDocFromServer(viewDoc(uid));return snap.exists()&&snap.data().active===true;}catch(e){if(e.code==='permission-denied')return false;throw e;}}
 export async function loadStudent(preloadedView=null){
  const uid=student();
- const [view,submissions]=await Promise.all([preloadedView?Promise.resolve(preloadedView):getDocFromServer(viewDoc(uid)).then(s=>s.exists()?s.data():null),getDocs(subColl(uid))]);
+ const [view,submissions,preferences]=await Promise.all([preloadedView?Promise.resolve(preloadedView):getDocFromServer(viewDoc(uid)).then(s=>s.exists()?s.data():null),getDocs(subColl(uid)),readOwnPreferences(uid)]);
  if(!view||!view.active)throw Error('Account inactive.');
  const s=projectedState(uid,view,submissions.docs.map(d=>({id:d.id,submittedAt:d.data().submittedAt?.toMillis()??null})));
+ s.profilePreferences=preferences;
  const hasBook=s.assignments.some(a=>a.mode==='book'&&a.type==='homework');
  const checksTask=hasBook?getDocsFromServer(bookColl(uid)).then(d=>({docs:d.docs})).catch(()=>null):Promise.resolve(null);
  const papersTask=hasBook?getDocsFromServer(paperColl(uid)).then(d=>({docs:d.docs})).catch(()=>null):Promise.resolve(null);
@@ -310,6 +331,13 @@ export async function getMessages(uid,count=50){
  if(auth.currentUser?.uid===ownerUid)teacher();else if(student()!==uid)throw Error('Not your conversation.');
  const snap=await getDocsFromServer(query(collection(db,'auvoStudentViews',uid,'messages'),orderBy('at','desc'),limit(Math.max(1,Math.min(50,count)))));
  return snap.docs.map(d=>({id:d.id,sender:d.data().sender,text:d.data().text,at:d.data().at?.toMillis()??0})).reverse();
+}
+// Subscribe only to a conversation already authorized for the current account.
+export function subscribeMessages(uid,onChange,onError=()=>{}){
+ if(auth.currentUser?.uid===ownerUid)teacher();else if(student()!==uid)throw Error('Not your conversation.');
+ if(typeof onChange!=='function'||typeof onError!=='function')throw Error('Missing message listener.');
+ const ref=query(collection(db,'auvoStudentViews',uid,'messages'),orderBy('at','desc'),limit(20));
+ return onSnapshot(ref,snap=>onChange(snap.docs.map(d=>({id:d.id,sender:d.data().sender,text:d.data().text,at:d.data().at?.toMillis()??0})).reverse()),onError);
 }
 export async function sendPrivateMessage(uid,text){
  const asTeacher=auth.currentUser?.uid===ownerUid;

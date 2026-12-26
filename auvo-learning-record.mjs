@@ -1,4 +1,4 @@
-import {cairoDate,members} from './auvo-daily.mjs?v=16';
+import {cairoDate,members} from './auvo-daily.mjs?v=17';
 export const validRecordMonth = m => typeof m==='string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const dateOf = a => a?.examDate || a?.dueDate || a?.createdAt?.slice(0,10) || '';
 const numberOrNull = n => typeof n==='number' && Number.isFinite(n) ? n : null;

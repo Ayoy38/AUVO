@@ -1,7 +1,7 @@
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=16';
-import {uid,validateText} from './core.mjs?v=16';
-import {cairoDate,members,monthSummary} from './auvo-daily.mjs?v=16';
-import {assignedTo} from './auvo-academic.mjs?v=16';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=17';
+import {uid,validateText} from './core.mjs?v=17';
+import {cairoDate,members,monthSummary} from './auvo-daily.mjs?v=17';
+import {assignedTo} from './auvo-academic.mjs?v=17';
 
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const allocations=s=>s.paymentAllocations??[];
