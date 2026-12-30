@@ -1,17 +1,17 @@
-import {REVIEW_VERSION,awaitingReviewClock,reviewSyncDue} from './auvo-exam-review.mjs?v=29';
-import {isPreviewStudent,realStudents} from './auvo-preview-account.mjs?v=24';
-import {validateProfilePreferences,safeProfilePreferences,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=29';
-import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=24';
-import {validateAnswers} from './auvo-written.mjs?v=24';
-import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=29';
+import {REVIEW_VERSION,awaitingReviewClock,reviewSyncDue} from './auvo-exam-review.mjs?v=31';
+import {isPreviewStudent,realStudents} from './auvo-preview-account.mjs?v=31';
+import {validateProfilePreferences,safeProfilePreferences,EMPTY_PROFILE} from './auvo-private-profile.mjs?v=31';
+import {chooseExamDraft,encodeExamDraft,decodeExamDraft,validExamDraftId} from './auvo-exam-drafts.mjs?v=31';
+import {validateAnswers} from './auvo-written.mjs?v=31';
+import {PAPER_MAX,paperMeta,readPaper} from './auvo-paper-submissions.mjs?v=31';
 // Loaded only from the real AUVO login, not the existing demo.
 // All credentials stay in Firebase Auth; no password written to Firestore or localStorage.
-import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=29';
-import {assignedTo} from './auvo-academic.mjs?v=29';
-import {splitState,joinState} from './auvo-split.mjs?v=28';
-import {timedExamDoc,gradeTimed,timedStatus} from './auvo-timed.mjs?v=24';
+import {LIBRARY_MAX,fileAcl,assembleFile} from './auvo-library.mjs?v=31';
+import {assignedTo} from './auvo-academic.mjs?v=31';
+import {splitState,joinState} from './auvo-split.mjs?v=31';
+import {timedExamDoc,gradeTimed,timedStatus,policyFor,roundOf,sameRound,personalDeadline,attemptDone} from './auvo-timed.mjs?v=31';
 import {firebaseConfig,ownerUid} from './auvo-firebase-config.mjs';
-import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=29';
+import {emptyLiveState,projectStudent,projectedState,validateSubmission,studentAlias,sizeGuard} from './auvo-live-model.mjs?v=31';
 const base='https://www.gstatic.com/firebasejs/12.6.0/';
 const [{initializeApp,deleteApp},{getAuth,signInWithEmailAndPassword,signOut,createUserWithEmailAndPassword,setPersistence,inMemoryPersistence,deleteUser,browserLocalPersistence,browserSessionPersistence,onAuthStateChanged},{getFirestore,doc,getDoc,getDocFromServer,getDocs,getDocsFromServer,collection,runTransaction,serverTimestamp,setDoc,query,orderBy,limit,writeBatch,Bytes,onSnapshot}]=await Promise.all([
  import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')
@@ -152,8 +152,8 @@ async function collectTeacherResults(s,{activeOnly=false}={}){
  if(timedData){const [now,drafts]=timedData;
   for(const {st,items} of drafts)for(const item of items.docs){
    const a=s.assignments.find(a=>a.timed&&a.id===item.id&&assignedTo(a,st)),v=item.data();
-   if(!a||(!v.final&&(a.cancelled||now<a.endMs))||s.attempts.some(t=>t.studentId===st.id&&t.assignmentId===a.id))continue;
-   try{s.attempts.push(withTerm(s,{...gradeTimed(a,st.id,v.answers),submittedAt:v.final?v.updatedAt?.toMillis()??null:a.endMs}))}catch(e){console.warn('Invalid timed submission requires review: '+item.id)}
+   if(!a||!attemptDone(a,st.id,v,now)||s.attempts.some(t=>t.studentId===st.id&&t.assignmentId===a.id))continue;
+   try{s.attempts.push(withTerm(s,{...gradeTimed(a,st.id,v.answers),submittedAt:v.final?v.updatedAt?.toMillis()??null:personalDeadline(a,st.id,v),attemptEpoch:roundOf(v)}))}catch(e){console.warn('Invalid timed submission requires review: '+item.id)}
   }
  }
 }
@@ -174,7 +174,7 @@ export async function recoverAccountHistory(s,uid){
  const snapshot={...s,students:s.students.map(x=>x.id===uid?{...x,active:true}:x)};
  const known=id=>s.attempts.some(t=>t.studentId===uid&&t.assignmentId===id);
  for(const item of ordinary.docs)if(!known(item.id)){const a=s.assignments.find(x=>x.id===item.id&&assignedTo(x,st));if(a)s.attempts.push(withTerm(s,{...validateSubmission(snapshot,uid,item.id,item.data().answers,{includeCancelled:true}),submittedAt:item.data().submittedAt?.toMillis()??null}));}
- if(timed.docs.length){const now=await verifiedClock();for(const item of timed.docs){const a=s.assignments.find(x=>x.id===item.id&&x.timed&&assignedTo(x,st)),v=item.data();if(!a||known(item.id))continue;if(!v.final&&a.published&&!a.cancelled&&now<a.endMs)throw Error('A timed exam is still in progress. Wait until it ends.');if(v.final||(!a.cancelled&&now>=a.endMs))s.attempts.push(withTerm(s,{...gradeTimed(a,uid,v.answers),submittedAt:v.final?v.updatedAt?.toMillis()??null:a.endMs}));}}
+ if(timed.docs.length){const now=await verifiedClock();for(const item of timed.docs){const a=s.assignments.find(x=>x.id===item.id&&x.timed&&assignedTo(x,st)),v=item.data();if(!a||known(item.id)||!sameRound(a,uid,v))continue;if(!attemptDone(a,uid,v,now)&&a.published&&!a.cancelled)throw Error('A timed exam is still in progress. Wait until it ends.');if(attemptDone(a,uid,v,now))s.attempts.push(withTerm(s,{...gradeTimed(a,uid,v.answers),submittedAt:v.final?v.updatedAt?.toMillis()??null:personalDeadline(a,uid,v),attemptEpoch:roundOf(v)}));}}
  const checks={...(st.carriedBookChecks??{})};if(book)for(const item of book.docs){if(s.assignments.some(a=>a.id===item.id&&a.mode==='book'&&a.type==='homework'&&assignedTo(a,st)))checks[item.id]={completed:item.data().completed===true,updatedAt:item.data().updatedAt?.toMillis()??0};}
  return checks;
 }
@@ -303,8 +303,8 @@ export async function loadStudent(preloadedView=null){
  if(timed){
   const [now,drafts]=timed;s.timedServerNow=now;s.timedDraftIds=[];
   for(const d of drafts.docs){const a=s.assignments.find(a=>a.id===d.id&&a.timed);if(!a)continue;
-   if(d.data().final||now>=a.endMs){const submittedAt=d.data().final?d.data().updatedAt?.toMillis()??null:a.endMs;let prior=s.attempts.find(t=>t.assignmentId===a.id);if(!prior)s.attempts.push({id:a.id,assignmentId:a.id,studentId:uid,published:false,submittedAt});else if(!Number.isFinite(prior.submittedAt))prior.submittedAt=submittedAt;}
-   else s.timedDraftIds.push(a.id);
+   const v=d.data();if(!sameRound(a,uid,v))continue;if(attemptDone(a,uid,v,now)){const submittedAt=v.final?v.updatedAt?.toMillis()??null:personalDeadline(a,uid,v);let prior=s.attempts.find(t=>t.assignmentId===a.id);if(!prior)s.attempts.push({id:a.id,assignmentId:a.id,studentId:uid,published:false,submittedAt});else if(!Number.isFinite(prior.submittedAt))prior.submittedAt=submittedAt;}
+   else {s.timedDraftIds.push(a.id);a.personalDeadline=personalDeadline(a,uid,v);}
   }
  }
  return s;
@@ -334,25 +334,35 @@ export async function submitStudent(assignmentId,answers){
 }
 export async function startTimed(id){
  const uid=student(),view=await getDocFromServer(viewDoc(uid)),a=view.data()?.assignments?.[id];
- if(!a?.timed||a.submitted)throw Error('This exam is not available.');
- const now=await verifiedClock();
- if(timedStatus(a,now)!=='open')throw Error(now<a.startMs?'The exam has not opened yet.':'The exam has ended.');
- const q=await getDocFromServer(examDoc(id));if(!q.exists())throw Error('Exam unavailable.');
- const ref=timedDoc(uid,id);
- const saved=await runTransaction(db,async tx=>{
-  const prior=await tx.get(ref);
-  if(prior.exists()){if(prior.data().final)throw Error('Your exam has already been submitted.');return prior.data().answers;}
-  tx.set(ref,{answers:{},final:false,updatedAt:serverTimestamp()});return {};
+ if(!a?.timed||a.submitted||!view.data().active)throw Error('This exam is not available. Refresh to check.');
+ const p=policyFor(a,uid),ref=timedDoc(uid,id),now=await verifiedClock();
+ await runTransaction(db,async tx=>{
+  const prior=await tx.get(ref),v=prior.data();
+  if(v&&sameRound(a,uid,v)){
+   if(v.final||now>=personalDeadline(a,uid,v))throw Error('Your exam has ended or has already been submitted.');
+   if(p&&!v.startedAt)throw Error('This older attempt must be reopened by your teacher.');
+   return;
+  }
+  if(timedStatus(a,now,uid)!=='open')throw Error('The exam is not open for new attempts.');
+  if(!p){if(prior.exists())throw Error('Your exam has ended.');tx.set(ref,{answers:{},final:false,updatedAt:serverTimestamp()});return;}
+  if(v&&roundOf(v)>=p.epoch)throw Error('Refresh to check the latest exam access.');
+  tx.set(ref,{answers:p.keepAnswers&&v&&roundOf(v)===p.epoch-1?v.answers:{},final:false,epoch:p.epoch,startedAt:serverTimestamp(),windowCloseMs:p.closeMs,minutes:p.minutes,updatedAt:serverTimestamp()});
  });
- return {questions:q.data().questions,answers:saved,endMs:a.endMs,serverNow:now};
+ const snap=await getDocFromServer(ref),v=snap.data();
+ if(!v||!sameRound(a,uid,v)||v.final)throw Error('Exam access changed. Refresh.');
+ const q=await getDocFromServer(examDoc(id));if(!q.exists())throw Error('Exam unavailable.');
+ const clock=await verifiedClock(),endMs=personalDeadline(a,uid,v);
+ if(clock>=endMs)throw Error('Your exam time has ended.');
+ return {questions:q.data().questions,answers:v.answers,endMs,serverNow:clock,epoch:p?.epoch??null};
 }
-export async function saveTimed(id,changes,final=false){
+export async function saveTimed(id,changes,final=false,epoch=null){
  const uid=student(),ref=timedDoc(uid,id);
  return runTransaction(db,async tx=>{
-  const prior=await tx.get(ref);
-  if(prior.exists()&&prior.data().final)throw Error('This exam is already submitted.');
-  const answers={...prior.data()?.answers,...changes};
-  tx.set(ref,{answers,final:!!final,updatedAt:serverTimestamp()});return answers;
+  const prior=await tx.get(ref),v=prior.data();
+  if(!v||v.final)throw Error('This exam is already submitted or unavailable.');
+  if((v.startedAt?v.epoch:null)!==epoch)throw Error('This attempt was replaced. Refresh and start the new attempt.');
+  const answers={...v.answers,...changes};
+  tx.set(ref,{...v,answers,final:!!final,updatedAt:serverTimestamp()});return answers;
  });
 }
 function randomDigits(n){const range=10**n,limit=Math.floor(2**32/range)*range,a=new Uint32Array(1);do{crypto.getRandomValues(a)}while(a[0]>=limit);return String(a[0]%range).padStart(n,'0')}

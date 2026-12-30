@@ -1,8 +1,8 @@
-import {isWritten,maxMarks,needsWrittenReview} from './auvo-written.mjs?v=24';
-import {assignedTo} from './auvo-academic.mjs?v=29';
+import {isWritten,maxMarks,needsWrittenReview} from './auvo-written.mjs?v=31';
+import {assignedTo} from './auvo-academic.mjs?v=31';
 export const REVIEW_VERSION=26;
-export function closedForReview(a,now=0){
- return a?.type==='quiz'&&a.published===true&&!a.cancelled&&!a.termArchiveId&&a.mode!=='book'&&(a.timed===true?Number.isFinite(a.endMs)&&Number.isFinite(now)&&now>=a.endMs:a.availability==='closed');
+export function closedForReview(a,now=0,uid){
+ return a?.type==='quiz'&&a.published===true&&!a.cancelled&&!a.termArchiveId&&a.mode!=='book'&&(a.timed===true?Number.isFinite(a.endMs)&&Number.isFinite(now)&&now>=Math.max(a.endMs,a.retakeGrants?.[uid]?.closeMs??0):a.availability==='closed');
 }
 // The teacher's private result and the closed assignment are the only source of a review.
 // Each question occurs once in the projection; My Mistakes filters these same records.
@@ -12,7 +12,7 @@ export function examReviewItems(s,student,now=0){
  for(const t of [...(s.attempts??[])].reverse()){
   if(t.studentId!==student.id||t.published!==true||t.termArchiveId||needsWrittenReview(t)||seen.has(t.assignmentId))continue;
   const a=s.assignments.find(x=>x.id===t.assignmentId);
-  if(!closedForReview(a,now)||!assignedTo(a,student)||!Array.isArray(a.questions))continue;
+  if(!closedForReview(a,now,student.id)||!assignedTo(a,student)||!Array.isArray(a.questions))continue;
   const rows=[];
   for(const q of a.questions){
    if(!q?.verified||typeof q.text!=='string'||!q.text.trim())continue;
@@ -46,6 +46,6 @@ export const partialReviewQuestions=items=>items.flatMap(a=>a.questions.filter(q
 export function awaitingReviewClock(s){
  const previous=Number.isFinite(s.reviewViewsAt)?s.reviewViewsAt:0;
  const published=new Set((s.attempts??[]).filter(t=>t.published===true&&!t.termArchiveId&&!needsWrittenReview(t)).map(t=>t.assignmentId));
- return (s.assignments??[]).filter(a=>a.timed===true&&a.type==='quiz'&&a.published===true&&!a.cancelled&&!a.termArchiveId&&published.has(a.id)&&Number.isFinite(a.endMs)&&a.endMs>previous).map(a=>a.endMs);
+ return (s.assignments??[]).filter(a=>a.timed===true&&a.type==='quiz'&&a.published===true&&!a.cancelled&&!a.termArchiveId&&published.has(a.id)).flatMap(a=>[a.endMs,...Object.values(a.retakeGrants??{}).map(g=>g.closeMs)]).filter(end=>Number.isFinite(end)&&end>previous);
 }
 export function reviewSyncDue(s,verifiedNow=0){return s.reviewViewsVersion!==REVIEW_VERSION||awaitingReviewClock(s).some(end=>end<=verifiedNow);}

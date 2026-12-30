@@ -1,6 +1,6 @@
 // Local, bounded compression for ordinary photos. Safari may return PNG when asked
 // to encode WebP, so detect the actual output and use JPEG instead. Never upload an original.
-import {validProfilePhoto,PROFILE_PHOTO_MAX} from './auvo-private-profile.mjs?v=29';
+import {validProfilePhoto,PROFILE_PHOTO_MAX} from './auvo-private-profile.mjs?v=31';
 export const PROFILE_ORIGINAL_MAX=30*1024*1024;
 const formats=['image/webp','image/jpeg'];
 const quality=[.88,.76,.64,.50,.36,.23];

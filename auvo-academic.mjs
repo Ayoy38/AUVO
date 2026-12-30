@@ -1,7 +1,7 @@
-import {safeQuestion,validatedTotalMarks} from './auvo-written.mjs?v=24';
-import {selectedAudience,audienceOptions,groupNames} from './auvo-groups.mjs?v=29';
-import {timedWindow} from './auvo-timed.mjs?v=24';
-import {uid,validateText,publishAssignment} from './core.mjs?v=24';
+import {safeQuestion,validatedTotalMarks} from './auvo-written.mjs?v=31';
+import {selectedAudience,audienceOptions,groupNames} from './auvo-groups.mjs?v=31';
+import {timedWindow,policyFor,wall} from './auvo-timed.mjs?v=31';
+import {uid,validateText,publishAssignment} from './core.mjs?v=31';
 const dateOk=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const optional=(v,max)=>{v=String(v??'').trim();if(v.length>max)throw Error('Text is too long.');return v};
 export function academicMembers(s,target,excludedIds=[]){return selectedAudience(s,target,excludedIds)}
@@ -75,7 +75,7 @@ export function changeExamAvailability(s,id,value){
 }
 export function safeAcademic(a,student){
  const meta={id:a.id,title:a.title,type:a.type,mode:a.mode??'online',instructions:a.instructions??'',dueDate:a.dueDate??'',examDate:a.examDate??'',examTime:a.examTime??'',availability:a.availability??'open',createdAt:a.createdAt??'',...(a.totalMarks!=null?{totalMarks:a.totalMarks}:{}),...(a.examEndTime?{examEndDate:a.examEndDate??a.examDate,examEndTime:a.examEndTime}:{})};
- if(a.timed)return {...meta,timed:true,startMs:a.startMs,endMs:a.endMs,durationMinutes:a.durationMinutes,questions:[]};
+ if(a.timed){const timingPolicy=policyFor(a,student.id);return {...meta,timed:true,startMs:timingPolicy?.openMs??a.startMs,endMs:timingPolicy?.closeMs??a.endMs,durationMinutes:timingPolicy?.minutes??a.durationMinutes,...(timingPolicy?{timingPolicy,examDate:wall(timingPolicy.openMs).date,examTime:wall(timingPolicy.openMs).time,examEndDate:wall(timingPolicy.closeMs).date,examEndTime:wall(timingPolicy.closeMs).time}:{}),...(a.legacyEndMs!=null?{legacyEndMs:a.legacyEndMs}:{}),questions:[]};}
  if(a.mode==='book'){
   const r=a.reviews?.[student.id]?.released;
   return {...meta,book:a.book,chapter:a.chapter,pages:a.pages,review:r?{status:r.status,score:r.score,max:r.max,feedback:r.feedback,...(r.submittedAt?{submittedAt:r.submittedAt}:{})}:null,questions:[]};

@@ -1,7 +1,8 @@
-import {cairoDate,members} from './auvo-daily.mjs?v=29';
-import {assignedTo} from './auvo-academic.mjs?v=29';
-import {ensureGroup} from './auvo-groups.mjs?v=29';
-import {defaultStudentAvatar} from './auvo-student-avatar.mjs?v=24';
+import {timedStatus} from './auvo-timed.mjs?v=31';
+import {cairoDate,members} from './auvo-daily.mjs?v=31';
+import {assignedTo} from './auvo-academic.mjs?v=31';
+import {ensureGroup} from './auvo-groups.mjs?v=31';
+import {defaultStudentAvatar} from './auvo-student-avatar.mjs?v=31';
 export function archivedStudent(s,id,archive=true,today=cairoDate()){
  const st=s.students.find(x=>x.id===id);if(!st||st.replacedBy)throw Error('This retired login cannot be restored.');
  if(!archive&&st.removedAt)throw Error('Use Restore removed account.');
@@ -15,7 +16,7 @@ export function archivedStudent(s,id,archive=true,today=cairoDate()){
 }
 export function canReissue(s,id,now=Date.now()){
  const st=s.students.find(x=>x.id===id);if(!st||st.replacedBy||st.active===false)throw Error('Choose an active learner.');
- if(s.assignments.some(a=>a.timed&&!a.cancelled&&a.published&&assignedTo(a,st)&&now>=a.startMs&&now<a.endMs))throw Error('Wait until this student’s timed exam ends before issuing a new login.');
+ if(s.assignments.some(a=>a.timed&&!a.cancelled&&a.published&&assignedTo(a,st)&&timedStatus(a,now,st.id)==='open'))throw Error('Wait until this student’s timed exam ends before issuing a new login.');
  return st;
 }
 const replaceList=(arr,oldId,newId)=>Array.isArray(arr)?Array.from(new Set(arr.map(x=>x===oldId?newId:x))):arr;

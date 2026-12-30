@@ -1,6 +1,6 @@
-import {uid,validateText} from './core.mjs?v=24';
-import {cairoDate} from './auvo-daily.mjs?v=29';
-import {cairoMillis} from './auvo-timed.mjs?v=24';
+import {uid,validateText} from './core.mjs?v=31';
+import {cairoDate} from './auvo-daily.mjs?v=31';
+import {cairoMillis} from './auvo-timed.mjs?v=31';
 
 const current=x=>!x?.termArchiveId;
 const before=(date,time,now)=>{try{return cairoMillis(date,time||'00:00')<=now;}catch{return date<cairoDate(new Date(now));}};
@@ -9,7 +9,7 @@ export function termPreview(s,now=Date.now()){
  const assignments=s.assignments.filter(current),attempts=s.attempts.filter(current),materials=s.materials.filter(current),certificates=(s.certificates??[]).filter(current);
  const sessions=s.sessions.filter(x=>current(x)&&occurred(s,x,now));
  const awards=(s.groupProfiles??[]).flatMap(x=>x.rewards??[]).filter(current);
- return {assignments:assignments.length,attempts:attempts.length,materials:materials.length,certificates:certificates.length,sessions:sessions.length,groupRewards:awards.length,activeTimed:assignments.filter(a=>a.timed&&a.published&&!a.cancelled&&a.startMs<=now&&now<a.endMs).length};
+ return {assignments:assignments.length,attempts:attempts.length,materials:materials.length,certificates:certificates.length,sessions:sessions.length,groupRewards:awards.length,activeTimed:assignments.filter(a=>a.timed&&a.published&&!a.cancelled&&((a.startMs<=now&&now<a.endMs)||Object.values(a.retakeGrants??{}).some(g=>g.openMs<=now&&now<g.closeMs))).length};
 }
 function flag(x,id,hide=false){x.termArchiveId=id;if(hide){x.publishedBeforeArchive=x.published!==false;x.published=false;}}
 export function archiveTerm(s,oldLabel,newLabel,now=Date.now()){
