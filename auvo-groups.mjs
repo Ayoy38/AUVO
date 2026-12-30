@@ -1,6 +1,6 @@
-import {validateText} from './core.mjs?v=24';
-import {cairoDate} from './auvo-daily.mjs?v=24';
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {validateText} from './core.mjs?v=31';
+import {cairoDate} from './auvo-daily.mjs?v=31';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
 // Existing names are canonical identifiers, so previously assigned work remains valid.
 export function groupNames(state){
  const removed=new Set(state.removedGroups??[]);

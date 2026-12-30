@@ -1,4 +1,4 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
 import {uid} from './core.mjs';
 import {cairoDate,sessionUnits} from './auvo-daily.mjs';
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);

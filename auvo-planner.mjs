@@ -1,10 +1,10 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=24';
-import {uid} from './core.mjs?v=24';
-import {cairoDate,members} from './auvo-daily.mjs?v=24';
-import {dayOf,addDays} from './auvo-timetable.mjs?v=24';
-import {assignedTo,examAudience} from './auvo-academic.mjs?v=24';
-import {selectedAudience} from './auvo-groups.mjs?v=24';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=31';
+import {uid} from './core.mjs?v=31';
+import {cairoDate,members} from './auvo-daily.mjs?v=31';
+import {dayOf,addDays} from './auvo-timetable.mjs?v=31';
+import {assignedTo,examAudience} from './auvo-academic.mjs?v=31';
+import {selectedAudience} from './auvo-groups.mjs?v=31';
 const validTime=t=>typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
 const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');

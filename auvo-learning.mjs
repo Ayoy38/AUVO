@@ -1,7 +1,7 @@
-import {isWritten,validQuestion,assertRelease,maxMarks,needsWrittenReview} from './auvo-written.mjs?v=24';
-import {uid} from './core.mjs?v=24';
-import {assignedTo} from './auvo-academic.mjs?v=24';
-import {cairoDate} from './auvo-daily.mjs?v=24';
+import {isWritten,validQuestion,assertRelease,maxMarks,needsWrittenReview} from './auvo-written.mjs?v=31';
+import {uid} from './core.mjs?v=31';
+import {assignedTo} from './auvo-academic.mjs?v=31';
+import {cairoDate} from './auvo-daily.mjs?v=31';
 
 export const quickFeedback=['Excellent work!','Well done!','Review the lesson.','Practice a little more.','Check your answers carefully.','Great improvement!'];
 export const BANK_MAX=150;
@@ -32,7 +32,7 @@ export function mistakeItems(s,studentId,now=Date.now()){
   const a=s.assignments.find(x=>x.id===t.assignmentId);
   if(!a||a.cancelled||a.termArchiveId||a.mode==='book'||!Array.isArray(a.questions))continue;
   // Do not distribute answer keys while an exam can still be taken.
-  if(a.type==='quiz'&&((a.timed&&(!Number.isFinite(a.endMs)||now<a.endMs))||(!a.timed&&(a.availability??'open')!=='closed')))continue;
+  if(a.type==='quiz'&&((a.timed&&(!Number.isFinite(a.endMs)||now<Math.max(a.endMs,a.retakeGrants?.[studentId]?.closeMs??0)))||(!a.timed&&(a.availability??'open')!=='closed')))continue;
   for(const q of a.questions){
    if(isWritten(q)||!q.verified||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.options?.length||t.answers[q.id]===q.answer)continue;
    // Don't invent mistakes for an old incomplete result. An explicit unanswered timed question is distinguishable only when saved answers exist.

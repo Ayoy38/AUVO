@@ -1,4 +1,4 @@
-import {validQuestion,safeQuestion,gradeAttempt} from './auvo-written.mjs?v=24';
+import {validQuestion,safeQuestion,gradeAttempt} from './auvo-written.mjs?v=31';
 export const money=n=>new Intl.NumberFormat('en-EG',{style:'currency',currency:'EGP'}).format(n/100);
 export const uid=()=>globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2);
 export function initialState(){

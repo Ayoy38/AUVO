@@ -1,5 +1,5 @@
-import {isPreviewStudentId} from './auvo-preview-account.mjs?v=24';
-import {needsWrittenReview} from './auvo-written.mjs?v=24';
+import {isPreviewStudentId} from './auvo-preview-account.mjs?v=31';
+import {needsWrittenReview} from './auvo-written.mjs?v=31';
 
 export const scoredResult=r=>!!r&&r.noScore!==true&&typeof r.score==='number'&&typeof r.max==='number'&&Number.isFinite(r.score)&&Number.isFinite(r.max)&&r.max>0&&r.score>=0&&r.score<=r.max;
 export function gradeCardTheme(score,max){

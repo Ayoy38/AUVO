@@ -1,8 +1,8 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
 // Personal student preferences are private to the owning student and teacher.
 // They never replace the teacher's official learner identity or avatar record.
-import {studentAvatars} from './auvo-student-avatar.mjs?v=24';
-import {simpleFinance,paymentBlocks} from './auvo-payments-simple.mjs?v=24';
+import {studentAvatars} from './auvo-student-avatar.mjs?v=31';
+import {simpleFinance,paymentBlocks} from './auvo-payments-simple.mjs?v=31';
 export const EMPTY_PROFILE=Object.freeze({displayName:'',avatarChoice:'',photo:''});
 export const PROFILE_PHOTO_MAX=24000;
 const choices=new Set(['','custom',...studentAvatars.map(([id])=>id)]);

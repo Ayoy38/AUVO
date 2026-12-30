@@ -1,7 +1,7 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
-import {uid} from './core.mjs?v=24';
-import {cairoDate,members,markDaily,monthSummary,sessionUnits} from './auvo-daily.mjs?v=24';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=24';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
+import {uid} from './core.mjs?v=31';
+import {cairoDate,members,markDaily,monthSummary,sessionUnits} from './auvo-daily.mjs?v=31';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=31';
 const student=(s,id)=>{const st=s.students.find(x=>x.id===id&&!x.replacedBy);if(!st)throw Error('Student not found.');return st};
 export const paymentFrequency=st=>[1,2,8].includes(st?.paymentEvery)?st.paymentEvery:8;
 export function setPaymentFrequency(s,id,value){const n=Number(value);if(![1,2,8].includes(n))throw Error('Choose 1, 2 or 8 lessons.');student(s,id).paymentEvery=n;return n;}

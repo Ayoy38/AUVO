@@ -1,5 +1,5 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
-import {cairoDate} from './auvo-daily.mjs?v=24';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
+import {cairoDate} from './auvo-daily.mjs?v=31';
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
 const student=(s,id)=>{const st=s.students.find(x=>x.id===id&&!x.replacedBy);if(!st||isPreviewStudent(st))throw Error('Choose a real student.');return st};
 function earliestRecorded(s,id){
