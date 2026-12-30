@@ -1,9 +1,9 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
-import {simpleFinance} from './auvo-payments-simple.mjs?v=31';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=31';
-import {uid,validateText} from './core.mjs?v=31';
-import {cairoDate,members,monthSummary,sessionUnits} from './auvo-daily.mjs?v=31';
-import {assignedTo} from './auvo-academic.mjs?v=31';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {simpleFinance} from './auvo-payments-simple.mjs?v=29';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=24';
+import {uid,validateText} from './core.mjs?v=24';
+import {cairoDate,members,monthSummary,sessionUnits} from './auvo-daily.mjs?v=29';
+import {assignedTo} from './auvo-academic.mjs?v=29';
 
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const allocations=s=>s.paymentAllocations??[];

@@ -1,6 +1,6 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
 import {uid} from './core.mjs';
-import {cairoDate,sessionUnits} from './auvo-daily.mjs';
+import {cairoDate,sessionUnits} from './auvo-daily.mjs?v=29';
 const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const amountOk=n=>Number.isInteger(n)&&n>=0&&n<=100000000;
 function monthOf(s,e){return (e.date??(e.sessionId?s.sessions.find(x=>x.id===e.sessionId)?.date:undefined)??(e.at?cairoDate(new Date(e.at)):'1970-01-01')).slice(0,7)}

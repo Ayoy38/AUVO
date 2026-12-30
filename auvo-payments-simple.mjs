@@ -1,7 +1,8 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
-import {uid} from './core.mjs?v=31';
-import {cairoDate,members,markDaily,monthSummary,sessionUnits} from './auvo-daily.mjs?v=31';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=31';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {uid} from './core.mjs?v=24';
+import {cairoDate,members,markDaily,monthSummary,sessionUnits} from './auvo-daily.mjs?v=29';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=24';
+import {cancelGroup} from './auvo-group-lesson.mjs?v=29';
 const student=(s,id)=>{const st=s.students.find(x=>x.id===id&&!x.replacedBy);if(!st)throw Error('Student not found.');return st};
 export const paymentFrequency=st=>[1,2,8].includes(st?.paymentEvery)?st.paymentEvery:8;
 export function setPaymentFrequency(s,id,value){const n=Number(value);if(![1,2,8].includes(n))throw Error('Choose 1, 2 or 8 lessons.');student(s,id).paymentEvery=n;return n;}
@@ -66,8 +67,21 @@ export function markCalendarStatuses(s,id,entries,today=cairoDate()){
  }
  for(const p of plan){
   let sid=p.sid;
-  if(!sid){sid=uid();s.sessions.push({id:sid,title:'Past lesson',group:st.group,scope:'individual',studentId:id,memberIds:[id],date:p.date,time:'',duration:0,status:'planned',meetingUrl:'',shareLink:false,historical:true});}
-  markDaily(s,sid,id,p.status);
+  if(!sid){
+   // One shared past lesson for the whole group, so double, price and cancel apply to everyone.
+   const same=s.sessions.filter(x=>x.historical&&x.date===p.date&&x.group===st.group);
+   const shared=same.find(x=>x.scope==='group');
+   if(shared){sid=shared.id;if(!shared.memberIds.includes(id))shared.memberIds.push(id);}
+   else{
+    const own=new Set(same.flatMap(x=>x.memberIds??[]));
+    const mates=s.students.filter(x=>x.group===st.group&&x.active!==false&&!x.replacedBy&&!isPreviewStudent(x)&&!own.has(x.id)).map(x=>x.id);
+    const memberIds=mates.includes(id)?mates:[...mates,id],group=memberIds.length>1||same.length>0;
+    sid=uid();s.sessions.push({id:sid,title:'Past lesson',group:st.group,scope:group?'group':'individual',studentId:group?null:id,memberIds,date:p.date,time:'',duration:0,status:'planned',meetingUrl:'',shareLink:false,historical:true});
+    // Take over what was already decided for this date (double or a special price).
+    const made=s.sessions.at(-1);if(same[0]?.lessonUnits===2)made.lessonUnits=2;if(same[0]?.price!=null)made.price=same[0].price;
+   }
+  }
+  if(p.status==='cancelled')cancelGroup(s,sid);else markDaily(s,sid,id,p.status);
  }
  return plan.length;
 }

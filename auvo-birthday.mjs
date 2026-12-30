@@ -1,4 +1,4 @@
-import {cairoDate} from './auvo-daily.mjs?v=31';
+import {cairoDate} from './auvo-daily.mjs?v=29';
 export function birthdayValue(value){
  if(typeof value!=='string'||!/^\d{2}-\d{2}$/.test(value))return '';
  const [m,d]=value.split('-').map(Number),dt=new Date(Date.UTC(2000,m-1,d));

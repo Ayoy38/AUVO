@@ -1,6 +1,6 @@
-import {isPreviewStudent} from './auvo-preview-account.mjs?v=31';
-import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=31';
-import {uid,validateText} from './core.mjs?v=31';
+import {isPreviewStudent} from './auvo-preview-account.mjs?v=24';
+import {onVacation,vacationPaused} from './auvo-vacation.mjs?v=24';
+import {uid,validateText} from './core.mjs?v=24';
 export function cairoDate(t=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(t)}
 function validDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error('Choose a date.');let d=new Date(s+'T12:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==s)throw Error('Choose a valid date.');return s}
 function plusDays(s,n){let d=new Date(validDate(s)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
@@ -65,9 +65,9 @@ export function markDaily(state,sid,studentId,status){
  if(sess.status==='cancelled'&&status!=='cancelled')throw Error('Restore the cancelled lesson first.');
  const old=state.attendance.find(x=>x.sessionId===sid&&x.studentId===studentId);if(old?.status===status)return false;
  const base=state.ledger.filter(x=>x.kind==='charge'&&x.sessionId===sid&&x.studentId===studentId).reduce((a,x)=>a+x.amount,0);
- const rate=old?.rate??st.rate,target=status==='present'&&old?.free!==true?rate*sessionUnits(sess,old):0;
+ const own=old?.baseRate??old?.rate??st.rate,rate=sess.price!=null&&st.rate!==0?sess.price:old?.rate??st.rate,target=status==='present'&&old?.free!==true?rate*sessionUnits(sess,old):0;
  if(target!==base)state.ledger.push({id:uid(),kind:'charge',sessionId:sid,studentId,amount:target-base,date:sess.date,at:new Date().toISOString()});
- if(old)old.status=status;else state.attendance.push({sessionId:sid,studentId,status,rate});
+ const mark=old??{sessionId:sid,studentId};Object.assign(mark,{status,rate});if(sess.price!=null)mark.baseRate=own;if(!old)state.attendance.push(mark);
  // A correction removes the lesson charge and releases assigned credit, never deletes money received.
  if(status!=='present'&&state.paymentAllocations)state.paymentAllocations=state.paymentAllocations.filter(a=>a.studentId!==studentId||a.sessionId!==sid);
  return true;
